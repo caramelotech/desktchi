@@ -11,5 +11,6 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2",
     "rrule": "2.8.1"
-  }
+  },
+  "license": "MIT"
 }

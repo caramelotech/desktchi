@@ -46,3 +46,7 @@ Recurring events are expanded with [rrule](https://github.com/jkbrzt/rrule) 2.8.
 - The transparent area around the pet still catches clicks.
 - macOS builds use Tauri's private API for transparency, so they can't go to the Mac App Store as is. Unsigned builds need "Open Anyway" in System Settings → Privacy & Security.
 - Linux is not supported: idle time always reads as active, and Wayland blocks moving windows.
+
+## License
+
+[MIT](LICENSE) © 2026 Caramelo Tech. The vendored [rrule](https://github.com/jkbrzt/rrule) keeps its own license in [`src/vendor/rrule.LICENCE`](src/vendor/rrule.LICENCE).
