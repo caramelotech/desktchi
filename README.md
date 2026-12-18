@@ -4,6 +4,12 @@ A small pet that lives on your desktop. It starts as an egg, hatches after a whi
 
 Prototype. Built with [Tauri 2](https://tauri.app) for Windows and macOS.
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Demo: an egg on the desktop hatches into a green pet, which later walks around the screen asking for a break, is clicked to snooze, and then shows meeting alerts in a speech bubble" width="720">
+</p>
+
+<p align="center"><em>Simulated demo with the app's real art and animations, sped up. <a href="docs/demo.mp4">Watch the video (MP4)</a>.</em></p>
+
 ## Run it
 
 Needs Node 22 and Rust (`rustup`).
