@@ -2,7 +2,7 @@
 
 A small pet that lives on your desktop. It starts as an egg, hatches after a while, sits quietly, walks around the screen asking for a break when you've used the computer for too long, and warns you before meetings.
 
-Prototype. Built with [Tauri 2](https://tauri.app) for Windows and macOS.
+Prototype. Built with [Tauri 2](https://tauri.app) for Windows and macOS. Created by [@derrihuizabelle](https://github.com/derrihuizabelle).
 
 <p align="center">
   <img src="docs/demo.gif" alt="Demo: an egg on the desktop hatches into a green pet, which later walks around the screen asking for a break, is clicked to snooze, and then shows meeting alerts in a speech bubble" width="720">
