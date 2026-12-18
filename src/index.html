@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desk Pet</title>
+  <link rel="stylesheet" href="pet.css">
+</head>
+<body>
+  <p id="bubble" class="bubble" role="status" hidden></p>
+  <div id="pet" class="pet egg" role="img" aria-label="Your desk pet. Right-click for settings.">
+    <svg class="egg-art" viewBox="0 0 100 100" aria-hidden="true">
+      <ellipse cx="50" cy="94" rx="24" ry="4" class="shadow"/>
+      <path d="M50 12 C70 12 80 44 80 62 C80 80 67 92 50 92 C33 92 20 80 20 62 C20 44 30 12 50 12 Z" class="shell"/>
+      <circle cx="40" cy="44" r="5" class="spot"/>
+      <circle cx="61" cy="58" r="7" class="spot"/>
+      <circle cx="44" cy="74" r="4" class="spot"/>
+      <path d="M24 60 L34 54 L42 62 L50 54 L58 62 L66 54 L76 60" class="crack"/>
+    </svg>
+    <svg class="creature-art" viewBox="0 0 100 100" aria-hidden="true">
+      <ellipse cx="50" cy="94" rx="26" ry="4" class="shadow"/>
+      <g class="feet">
+        <ellipse cx="38" cy="88" rx="8" ry="5" class="foot foot-l"/>
+        <ellipse cx="62" cy="88" rx="8" ry="5" class="foot foot-r"/>
+      </g>
+      <g class="body-group">
+        <path d="M50 30 C74 30 84 50 84 66 C84 82 70 88 50 88 C30 88 16 82 16 66 C16 50 26 30 50 30 Z" class="body"/>
+        <path d="M34 34 L40 24 L46 32 L52 22 L58 32 L64 24 L68 36 C60 30 42 30 34 34 Z" class="shell"/>
+        <g class="eyes">
+          <ellipse cx="40" cy="58" rx="5" ry="6.5" class="eye"/>
+          <ellipse cx="60" cy="58" rx="5" ry="6.5" class="eye"/>
+          <circle cx="41.5" cy="55.5" r="1.8" class="glint"/>
+          <circle cx="61.5" cy="55.5" r="1.8" class="glint"/>
+        </g>
+        <ellipse cx="31" cy="68" rx="5" ry="3" class="cheek"/>
+        <ellipse cx="69" cy="68" rx="5" ry="3" class="cheek"/>
+        <path d="M45 69 Q50 74 55 69" class="mouth"/>
+      </g>
+    </svg>
+  </div>
+  <script type="module" src="pet.js"></script>
+</body>
+</html>

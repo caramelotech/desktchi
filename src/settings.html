@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desk Pet settings</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main>
+    <h1>Desk Pet</h1>
+
+    <dl class="status" aria-live="polite">
+      <div><dt>Active time</dt><dd id="s-active">–</dd></div>
+      <div><dt>Egg</dt><dd id="s-egg">–</dd></div>
+      <div><dt>Next meeting</dt><dd id="s-meeting">–</dd></div>
+    </dl>
+    <p id="s-error" class="error" role="alert" hidden></p>
+
+    <form id="form">
+      <label>Break reminder after (hours of use)
+        <input name="maxHours" type="number" min="0.1" step="0.1" required>
+      </label>
+      <label>Time away that counts as a break (minutes)
+        <input name="breakMinutes" type="number" min="1" step="1" required>
+      </label>
+      <label>Egg hatches after (minutes)
+        <input name="hatchMinutes" type="number" min="1" step="1" required>
+      </label>
+      <label>Warn before meetings (minutes)
+        <input name="remindMinutes" type="number" min="1" step="1" required>
+      </label>
+      <label>Calendar link (.ics)
+        <input name="icsUrl" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" spellcheck="false">
+        <small>Google Calendar: Settings → your calendar → “Secret address in iCal format”. Anyone with this link can read your calendar.</small>
+      </label>
+      <button type="submit" class="primary">Save</button>
+      <p id="saved" class="saved" role="status"></p>
+    </form>
+
+    <section class="tests" aria-labelledby="tests-title">
+      <h2 id="tests-title">Try it</h2>
+      <div class="buttons">
+        <button type="button" data-command="hatch-now">Hatch now</button>
+        <button type="button" data-command="test-break">Test break reminder</button>
+        <button type="button" data-command="test-meeting">Test meeting alert</button>
+        <button type="button" data-command="reset-egg">New egg</button>
+      </div>
+    </section>
+
+    <button type="button" id="quit" class="quit">Quit Desk Pet</button>
+  </main>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>
