@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Desk Pet",
+  "productName": "Desktchi",
   "version": "0.1.0",
-  "identifier": "dev.deskpet.app",
+  "identifier": "io.github.caramelotech.desktchi",
   "build": {
     "frontendDist": "../src"
   },
@@ -13,7 +13,7 @@
       {
         "label": "main",
         "url": "index.html",
-        "title": "Desk Pet",
+        "title": "Desktchi",
         "width": 220,
         "height": 200,
         "transparent": true,
@@ -26,7 +26,7 @@
       {
         "label": "settings",
         "url": "settings.html",
-        "title": "Desk Pet settings",
+        "title": "Desktchi settings",
         "width": 400,
         "height": 600,
         "visible": false,

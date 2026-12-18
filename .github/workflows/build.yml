@@ -22,5 +22,5 @@ jobs:
       - run: npx tauri build
       - uses: actions/upload-artifact@v4
         with:
-          name: desk-pet-${{ matrix.os }}
+          name: desktchi-${{ matrix.os }}
           path: src-tauri/target/release/bundle/

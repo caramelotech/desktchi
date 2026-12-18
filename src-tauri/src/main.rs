@@ -48,19 +48,58 @@ fn idle_seconds_impl() -> f64 {
     0.0
 }
 
-/// Downloads an .ics calendar feed. Done in Rust because the webview blocks cross-origin fetches.
-#[tauri::command]
-async fn fetch_ics(url: String) -> Result<String, String> {
-    let url = url.trim().replacen("webcal://", "https://", 1);
-    if !url.starts_with("https://") {
-        return Err("The calendar link must start with https:// or webcal://".into());
+// The calendar link is a secret: it lives in the OS credential store
+// (macOS Keychain, Windows Credential Manager), never in the webview's storage.
+fn ics_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new("io.github.caramelotech.desktchi", "calendar-ics-url").map_err(|e| e.to_string())
+}
+
+fn stored_ics_url() -> Result<Option<String>, String> {
+    match ics_entry()?.get_password() {
+        Ok(url) => Ok(Some(url)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(e.to_string()),
     }
+}
+
+fn normalize_ics_url(url: &str) -> Result<String, String> {
+    let url = url.trim().replacen("webcal://", "https://", 1);
+    if url.starts_with("https://") && url.len() > "https://".len() {
+        Ok(url)
+    } else {
+        Err("The calendar link must start with https:// or webcal://".into())
+    }
+}
+
+/// Saves the calendar link in the OS credential store. An empty link removes it.
+#[tauri::command]
+fn set_ics_url(url: String) -> Result<(), String> {
+    let entry = ics_entry()?;
+    if url.trim().is_empty() {
+        return match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        };
+    }
+    entry.set_password(&normalize_ics_url(&url)?).map_err(|e| e.to_string())
+}
+
+/// Downloads the saved .ics feed, or returns None when no link is saved.
+/// Done in Rust because the webview blocks cross-origin fetches.
+#[tauri::command]
+async fn fetch_ics() -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let Some(url) = stored_ics_url()? else { return Ok(None) };
         ureq::get(&url)
             .timeout(Duration::from_secs(20))
             .call()
-            .map_err(|e| e.to_string())?
+            // ureq errors include the URL: keep the secret out of the UI
+            .map_err(|e| match e {
+                ureq::Error::Status(code, _) => format!("the calendar server answered {code}"),
+                ureq::Error::Transport(t) => format!("could not reach the calendar ({})", t.kind()),
+            })?
             .into_string()
+            .map(Some)
             .map_err(|e| e.to_string())
     })
     .await
@@ -74,7 +113,36 @@ fn quit(app: tauri::AppHandle) {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![idle_seconds, fetch_ics, quit])
+        .invoke_handler(tauri::generate_handler![idle_seconds, set_ics_url, fetch_ics, quit])
         .run(tauri::generate_context!())
         .expect("error while running the app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_ics_url;
+
+    #[test]
+    fn accepts_https_and_webcal_only() {
+        assert_eq!(normalize_ics_url(" webcal://x.com/a.ics ").unwrap(), "https://x.com/a.ics");
+        assert_eq!(normalize_ics_url("https://x.com/a.ics").unwrap(), "https://x.com/a.ics");
+        assert!(normalize_ics_url("http://x.com/a.ics").is_err());
+        assert!(normalize_ics_url("file:///etc/passwd").is_err());
+        assert!(normalize_ics_url("https://").is_err());
+    }
+
+    // Touches the real system keychain: run with `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn keychain_roundtrip() {
+        use super::{set_ics_url, stored_ics_url};
+        let before = stored_ics_url().unwrap();
+        set_ics_url("webcal://example.com/test.ics".into()).unwrap();
+        assert_eq!(stored_ics_url().unwrap().as_deref(), Some("https://example.com/test.ics"));
+        set_ics_url(String::new()).unwrap();
+        assert_eq!(stored_ics_url().unwrap(), None);
+        if let Some(url) = before {
+            set_ics_url(url).unwrap();
+        }
+    }
 }
