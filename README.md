@@ -47,6 +47,10 @@ Recurring events are expanded with [rrule](https://github.com/jkbrzt/rrule) 2.8.
 - macOS builds use Tauri's private API for transparency, so they can't go to the Mac App Store as is. Unsigned builds need "Open Anyway" in System Settings → Privacy & Security.
 - Linux is not supported: idle time always reads as active, and Wayland blocks moving windows.
 
+## Branch rules
+
+[`.github/rulesets/main.json`](.github/rulesets/main.json) protects `main`: pull request required, both builds green, review threads resolved, squash merge only, no force push or deletion. GitHub does not apply this file by itself: a repo admin imports it in Settings → Rules → Rulesets → New ruleset → Import a ruleset (rulesets need the repo to be public on the free plan). If the job names in `build.yml` change, update the required checks too.
+
 ## License
 
 [MIT](LICENSE) © 2026 Caramelo Tech. The vendored [rrule](https://github.com/jkbrzt/rrule) keeps its own license in [`src/vendor/rrule.LICENCE`](src/vendor/rrule.LICENCE).
