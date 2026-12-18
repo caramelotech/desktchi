@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Desk Pet settings</title>
+  <title>Desktchi settings</title>
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
   <main>
-    <h1>Desk Pet</h1>
+    <h1>Desktchi</h1>
 
     <dl class="status" aria-live="polite">
       <div><dt>Active time</dt><dd id="s-active">–</dd></div>
@@ -31,9 +31,10 @@
         <input name="remindMinutes" type="number" min="1" step="1" required>
       </label>
       <label>Calendar link (.ics)
-        <input name="icsUrl" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" spellcheck="false">
-        <small>Google Calendar: Settings → your calendar → “Secret address in iCal format”. Anyone with this link can read your calendar.</small>
+        <input name="icsUrl" type="password" placeholder="Paste your secret .ics link" autocomplete="off" spellcheck="false">
+        <small id="ics-help">Google Calendar: Settings → your calendar → “Secret address in iCal format”. Saved encrypted in your system keychain, never shown again.</small>
       </label>
+      <button type="button" id="remove-ics" hidden>Remove calendar link</button>
       <button type="submit" class="primary">Save</button>
       <p id="saved" class="saved" role="status"></p>
     </form>
@@ -48,7 +49,7 @@
       </div>
     </section>
 
-    <button type="button" id="quit" class="quit">Quit Desk Pet</button>
+    <button type="button" id="quit" class="quit">Quit Desktchi</button>
   </main>
   <script type="module" src="settings.js"></script>
 </body>

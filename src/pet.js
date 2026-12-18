@@ -4,7 +4,7 @@ const T = window.__TAURI__;
 const TICK_MS = 15_000;
 const CALENDAR_REFRESH_MS = 5 * 60_000;
 const SNOOZE_MS = 15 * 60_000;
-const DEFAULTS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5, icsUrl: '' };
+const DEFAULTS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
 const pet = document.getElementById('pet');
@@ -79,16 +79,31 @@ async function walk() {
 // ---- Calendar ----
 let events = [];
 let calendarError = '';
+let calendarLinked = false;
 const notified = new Set();
 
 async function refreshCalendar() {
-  if (!settings.icsUrl) { events = []; calendarError = ''; return; }
   try {
-    events = parseIcs(await T.core.invoke('fetch_ics', { url: settings.icsUrl }));
+    const text = await T.core.invoke('fetch_ics');
+    calendarLinked = text !== null;
+    events = calendarLinked ? parseIcs(text) : [];
     calendarError = '';
   } catch (e) {
+    calendarLinked = true;
     calendarError = String(e);
   }
+}
+
+// Older versions kept the calendar link in localStorage: move it to the OS credential store.
+async function migrateCalendarLink() {
+  if (!settings.icsUrl) return;
+  try {
+    await T.core.invoke('set_ics_url', { url: settings.icsUrl });
+  } catch {
+    // Invalid old link: drop it, the user can paste it again.
+  }
+  delete settings.icsUrl;
+  save();
 }
 
 function checkMeetings() {
@@ -163,6 +178,7 @@ function status() {
     egg: state.hatched ? 'Hatched' : `Hatches in ${Math.max(0, Math.ceil((state.createdAt + settings.hatchMinutes * 60_000 - now) / 60_000))} min`,
     nextMeeting: next ? `${next.start.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${next.summary || 'Untitled'}` : 'None found',
     calendarError,
+    calendarLinked,
   };
 }
 
@@ -219,10 +235,7 @@ function setupEvents() {
   T.event.listen('settings-request', reply);
   T.event.listen('settings-save', async ({ payload }) => {
     const next = { ...DEFAULTS };
-    for (const k of Object.keys(DEFAULTS)) {
-      if (k === 'icsUrl') next.icsUrl = String(payload.icsUrl ?? '').trim();
-      else next[k] = Number(payload[k]) > 0 ? Number(payload[k]) : DEFAULTS[k];
-    }
+    for (const k of Object.keys(DEFAULTS)) next[k] = Number(payload[k]) > 0 ? Number(payload[k]) : DEFAULTS[k];
     settings = next;
     save();
     await refreshCalendar();
@@ -266,6 +279,7 @@ async function start() {
   save();
   setupPointer();
   setupEvents();
+  await migrateCalendarLink();
   await refreshCalendar();
   tick();
   setInterval(tick, TICK_MS);

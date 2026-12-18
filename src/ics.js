@@ -1,8 +1,5 @@
-// Minimal .ics reader: one-off events plus DAILY/WEEKLY recurring events.
-// shortcut: MONTHLY/YEARLY rules are skipped, use a real RRULE library (e.g. rrule) if users need them.
-
-const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const DAY_MS = 86_400_000;
+// Minimal .ics reader. Recurring events are expanded with rrule (src/vendor/rrule.min.js,
+// loaded as a global by the page; tests set globalThis.rrule themselves).
 
 // Offset (ms) of a time zone from UTC at a given instant. Throws on unknown zone names.
 function tzOffset(ts, timeZone) {
@@ -68,7 +65,23 @@ export function parseIcs(text) {
   return events.filter((e) => !e.cancelled && e.start);
 }
 
-const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+// rrule works in "floating" time: wall-clock values stored as UTC. Recurrences follow the
+// computer's local wall clock, so a 10:00 weekly meeting stays at 10:00 across DST changes.
+const toFloating = (d) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()));
+const fromFloating = (d) => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+
+function occurrences(e, from, to) {
+  const { RRule } = globalThis.rrule;
+  const options = RRule.parseString(e.rrule);
+  const until = /UNTIL=([^;]+)/.exec(e.rrule)?.[1];
+  if (until) {
+    // Date-only UNTIL includes that whole day.
+    const end = parseIcsDate(until.length === 8 ? `${until}T235959` : until);
+    if (end) options.until = toFloating(end);
+  }
+  const rule = new RRule({ ...options, dtstart: toFloating(e.start) });
+  return rule.between(toFloating(from), toFloating(to), true).map(fromFloating);
+}
 
 // Occurrences that start within [from, to], sorted by start.
 export function upcoming(events, from, to) {
@@ -78,24 +91,14 @@ export function upcoming(events, from, to) {
       if (e.start >= from && e.start <= to) out.push(e);
       continue;
     }
-    const r = Object.fromEntries(e.rrule.split(';').map((p) => p.split('=')));
-    if (r.FREQ !== 'DAILY' && r.FREQ !== 'WEEKLY') continue;
-    const interval = Number(r.INTERVAL || 1);
-    const until = r.UNTIL ? parseIcsDate(r.UNTIL.length === 8 ? `${r.UNTIL}T235959` : r.UNTIL) : null;
-    const count = r.COUNT ? Number(r.COUNT) : Infinity;
-    const days = r.BYDAY ? r.BYDAY.split(',').map((d) => DAYS.indexOf(d.slice(-2))) : [e.start.getDay()];
-    const firstDay = startOfDay(e.start);
-    const mondayOffset = (e.start.getDay() + 6) % 7;
-    let n = 0;
-    for (const t = new Date(e.start); t <= to; t.setDate(t.getDate() + 1)) {
-      const dayIndex = Math.round((startOfDay(t) - firstDay) / DAY_MS);
-      const match = r.FREQ === 'DAILY'
-        ? dayIndex % interval === 0
-        : Math.floor((dayIndex + mondayOffset) / 7) % interval === 0 && days.includes(t.getDay());
-      if (!match) continue;
-      if (until && t > until) break;
-      if (++n > count) break;
-      if (t >= from && !e.exdates.includes(t.getTime())) out.push({ ...e, start: new Date(t) });
+    let dates;
+    try {
+      dates = occurrences(e, from, to);
+    } catch {
+      continue; // A rule rrule can't read: skip that event, keep the others.
+    }
+    for (const start of dates) {
+      if (!e.exdates.includes(start.getTime())) out.push({ ...e, start });
     }
   }
   return out.sort((a, b) => a.start - b.start);

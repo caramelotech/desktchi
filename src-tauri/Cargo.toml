@@ -1,11 +1,13 @@
 [package]
-name = "desk-pet"
+name = "desktchi"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+keyring = { version = "3", features = ["apple-native", "windows-native"] }
 tauri = { version = "2", features = ["macos-private-api"] }
 ureq = "2"

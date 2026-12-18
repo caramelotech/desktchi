@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseIcs, parseIcsDate, upcoming } from './ics.js';
+import rrule from 'rrule';
+
+globalThis.rrule = rrule;
+const { parseIcs, parseIcsDate, upcoming } = await import('./ics.js');
 
 const ics = (body) => `BEGIN:VCALENDAR\r\n${body.trim().split('\n').map((l) => l.trim()).join('\r\n')}\r\nEND:VCALENDAR`;
 
@@ -79,4 +82,69 @@ test('respects INTERVAL, COUNT and UNTIL', () => {
     END:VEVENT
   `));
   assert.equal(upcoming([weekly], new Date('2026-11-30Z'), new Date('2026-12-31Z')).length, 3);
+});
+
+const startsIn = (events, from, to) => upcoming(parseIcs(ics(events)), new Date(from), new Date(to))
+  .map((e) => e.start.toISOString().slice(0, 10));
+
+test('expands monthly rules: day of month, nth weekday, last weekday', () => {
+  assert.deepEqual(startsIn(`
+    BEGIN:VEVENT
+    DTSTART:20260115T120000Z
+    RRULE:FREQ=MONTHLY;BYMONTHDAY=15
+    END:VEVENT
+  `, '2026-11-01Z', '2027-01-31Z'), ['2026-11-15', '2026-12-15', '2027-01-15']);
+
+  // 2nd Tuesday
+  assert.deepEqual(startsIn(`
+    BEGIN:VEVENT
+    DTSTART:20260113T120000Z
+    RRULE:FREQ=MONTHLY;BYDAY=2TU
+    END:VEVENT
+  `, '2026-11-01Z', '2027-01-31Z'), ['2026-11-10', '2026-12-08', '2027-01-12']);
+
+  // last Friday
+  assert.deepEqual(startsIn(`
+    BEGIN:VEVENT
+    DTSTART:20260130T120000Z
+    RRULE:FREQ=MONTHLY;BYDAY=-1FR
+    END:VEVENT
+  `, '2026-11-01Z', '2027-01-31Z'), ['2026-11-27', '2026-12-25', '2027-01-29']);
+});
+
+test('monthly on the 31st skips shorter months', () => {
+  assert.deepEqual(startsIn(`
+    BEGIN:VEVENT
+    DTSTART:20261031T120000Z
+    RRULE:FREQ=MONTHLY
+    END:VEVENT
+  `, '2026-10-01Z', '2027-02-01Z'), ['2026-10-31', '2026-12-31', '2027-01-31']);
+});
+
+test('expands yearly rules and skips unreadable ones', () => {
+  assert.deepEqual(startsIn(`
+    BEGIN:VEVENT
+    DTSTART:20240310T120000Z
+    RRULE:FREQ=YEARLY
+    END:VEVENT
+    BEGIN:VEVENT
+    DTSTART:20260310T120000Z
+    RRULE:FREQ=NONSENSE
+    END:VEVENT
+  `, '2026-01-01Z', '2027-12-31Z'), ['2026-03-10', '2027-03-10']);
+});
+
+test('weekly rule keeps local wall-clock time across a DST change', () => {
+  const [e] = parseIcs(ics(`
+    BEGIN:VEVENT
+    DTSTART;TZID=Europe/London:20261019T100000
+    RRULE:FREQ=WEEKLY
+    END:VEVENT
+  `));
+  const got = upcoming([e], new Date('2026-10-19Z'), new Date('2026-11-03Z')).map((x) => x.start.toISOString());
+  if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/London') {
+    assert.deepEqual(got, ['2026-10-19T09:00:00.000Z', '2026-10-26T10:00:00.000Z', '2026-11-02T10:00:00.000Z']);
+  } else {
+    assert.equal(got.length, 3);
+  }
 });
