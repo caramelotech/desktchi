@@ -14,59 +14,82 @@ Prototype. Built with [Tauri 2](https://tauri.app) for Windows and macOS. Create
 
 ## Download
 
-Get the installer for Windows or macOS from the [latest release](https://github.com/caramelotech/desktchi/releases/latest). It is not signed yet, so the system shows a warning the first time: on Windows, choose **More info → Run anyway**; on macOS, choose **Open Anyway** in System Settings → Privacy & Security.
+Get the installer for Windows or macOS from the [latest release](https://github.com/caramelotech/desktchi/releases/latest).
 
-## Run it
-
-Needs Node 22 and Rust (`rustup`).
-
-```sh
-npm install
-npm run dev      # run the app
-npm test         # calendar and reminder tests
-npm run build    # installers in src-tauri/target/release/bundle/
-```
-
-With `make`, the same commands work on Windows and macOS (on Windows, install it with `winget install ezwinports.make`):
-
-```sh
-make run         # install what is missing and run the app
-make build       # installers for the current system
-make test        # JavaScript and Rust tests
-make site        # demo page at http://localhost:8080
-```
-
-## Releases
-
-Every merge to `main` that changes `src/` or `src-tauri/` publishes a release with the installers and notes. The version comes from the [Conventional Commits](https://www.conventionalcommits.org) since the last one: `feat` raises the middle number, a breaking change raises the first (the middle one before 1.0), and anything else raises the last. Preview it with `node scripts/release.js`.
+The installers are not signed yet, so the system shows a warning the first time. On Windows, choose **More info → Run anyway**. On macOS, choose **Open Anyway** in System Settings → Privacy & Security.
 
 ## Use it
 
-- **Right-click** the pet, or use the **tray icon** (menu bar on macOS): settings and Quit. The tray also works with the keyboard.
-- **Drag** it anywhere.
-- **Click** it, or its speech bubble, while it asks for a break: snooze the reminder for 15 minutes.
+- **Drag** the pet anywhere.
+- **Click** the pet or its speech bubble while it asks for a break to snooze the reminder for 15 minutes.
+- **Right-click** the pet to open the settings. The **tray icon** (menu bar on macOS) also opens them and has Quit.
 
-## How it works
+In the settings you can change:
 
-| Feature | How |
-|---|---|
-| Usage time | Every 15 s the app asks the OS how long since the last keyboard or mouse input. Away longer than the break setting (default 10 min) resets the counter. |
-| Break reminder | Over the limit (default 5 h), the pet walks around the screen until you take a break or click it. If the system asks for reduced motion, it stays still and only shows the message. |
-| Meetings | Reads a secret `.ics` calendar link (kept in the system keychain) every 5 min and warns before and at the start of each event. |
+| Setting | Starts at |
+| --- | --- |
+| Hours of use before a break reminder | 5 hours |
+| Time away that counts as a break | 10 minutes |
+| Time until the egg hatches | 2 minutes |
+| Warning before a meeting | 5 minutes |
 
-Recurring events are expanded with [rrule](https://github.com/jkbrzt/rrule) 2.8.1, vendored in `src/vendor/` (the page loads it without a bundler). After updating the npm package, copy `node_modules/rrule/dist/es5/rrule.min.js` there again.
+When it is time for a break, the pet walks around the screen until you take one or click it. If the system asks for reduced motion, it stays still and only shows the message.
+
+## Connect your calendar
+
+Desktchi reads any calendar that gives you a private `.ics` link. In Google Calendar:
+
+1. Open **Settings** and choose your calendar in the side list.
+2. Copy the **Secret address in iCal format**.
+3. Paste it in **Calendar link (.ics)** in the Desktchi settings and save.
+
+The pet then warns you before each meeting and when it starts. It checks the calendar every 5 minutes.
+
+Anyone with this link can read your calendar, so don't share it.
+
+## Privacy
+
+- Desktchi asks the system how long ago you last used the keyboard or mouse. It does not read what you type.
+- The calendar link is stored encrypted in the system credential store (macOS Keychain or Windows Credential Manager) and is only used to download your calendar.
 
 ## Known limits
 
-- Calendar: repeats follow the computer's local wall-clock time. Outlook time zone names fall back to the computer's local time.
-- The `.ics` link is stored encrypted in the system credential store (macOS Keychain, Windows Credential Manager). On macOS, an unsigned rebuild of the app may ask once for keychain access.
+- Repeating meetings follow the computer's local time. Outlook time zone names also fall back to it.
 - The transparent area around the pet still catches clicks.
-- macOS builds use Tauri's private API for transparency, so they can't go to the Mac App Store as is. Unsigned builds need "Open Anyway" in System Settings → Privacy & Security.
+- On macOS, a new version may ask once for keychain access, because the app is not signed.
+- macOS builds use Tauri's private API for transparency, so they can't go to the Mac App Store as is.
 - Linux is not supported: idle time always reads as active, and Wayland blocks moving windows.
 
-## Contributing
+## Development
 
-The Caramelo Tech [contributing guide](https://github.com/caramelotech/.github/blob/main/.github/CONTRIBUTING.md), in Portuguese, covers the path from fork to pull request. Run `npm test` before opening yours.
+Needs Node 22 and Rust ([rustup](https://rustup.rs)). On Windows, Rust also needs the [Visual Studio C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
+
+```sh
+make run         # install the npm packages if missing and run the app
+make test        # JavaScript and Rust tests
+make build       # installers in src-tauri/target/release/bundle/
+make site        # demo page at http://localhost:8080
+```
+
+On Windows, install `make` with `winget install ezwinports.make`. Without it, use `npm install` and then `npm run dev`, `npm test` or `npm run build`.
+
+The code is explained in [AGENTS.md](AGENTS.md).
+
+### Releases
+
+Every merge to `main` that changes `src/` or `src-tauri/` publishes a release with the installers and notes. The version comes from the [Conventional Commits](https://www.conventionalcommits.org) since the last one:
+
+| Commit | Version |
+| --- | --- |
+| Breaking change | 1.2.3 → 2.0.0 (before 1.0: 0.1.2 → 0.2.0) |
+| `feat` | 0.1.2 → 0.2.0 |
+| Anything else | 0.1.2 → 0.1.3 |
+
+Preview the next one with `node scripts/release.js`.
+
+### Contributing
+
+The Caramelo Tech [contributing guide](https://github.com/caramelotech/.github/blob/main/.github/CONTRIBUTING.md), in Portuguese, covers the path from fork to pull request. Run `make test` before opening yours.
 
 ## License
 

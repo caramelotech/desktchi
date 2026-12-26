@@ -13,7 +13,7 @@ User-facing behavior and known limits are in `README.md`. Update it when they ch
 ```sh
 npm install
 npm run dev      # compile and open the app (slow the first time)
-npm test         # calendar and reminder tests in tests/ (node --test)
+npm test         # calendar, reminder and release notes tests in tests/ (node --test)
 npm run build    # installers in src-tauri/target/release/bundle/
 npm run site     # copy src/ to site/app/, then serve site/ with any static server
 cargo test --manifest-path src-tauri/Cargo.toml   # Rust tests
@@ -23,7 +23,7 @@ The `Makefile` wraps these: `make run`, `make build`, `make test` and `make site
 
 - Requires Node 22 and Rust (`rustup`); on Windows, also the Visual Studio C++ Build Tools. `cargo metadata ... program not found` means Rust is missing or not in the PATH.
 - The ignored Rust test `keychain_roundtrip` changes the real system credential store. Do not run it unless asked.
-- CI (`.github/workflows/build.yml`) runs `npm test`, the Rust tests and `npx tauri build` on Windows and macOS.
+- CI runs `npm test`, the Rust tests and `npx tauri build` on Windows and macOS: `release.yml` on `main` when `src/` or `src-tauri/` changes, `build.yml` on pull requests and every other push to `main`.
 
 ## Architecture
 
@@ -37,16 +37,17 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | `src/reminders.js` | Break and meeting alert rules, with no DOM or Tauri, tested in `tests/reminders.test.js` |
 | `src-tauri/src/main.rs` | Commands: `idle_seconds`, `set_ics_url`, `fetch_ics`, `quit`; tray icon menu |
 | `src-tauri/tauri.conf.json` | Windows, CSP and bundle |
+| `scripts/release.js` | Next version and release notes, tested in `tests/release.test.js` |
 
 - **The pet window owns the state.** It keeps `settings` and `state` in `localStorage`. The settings window only talks to it through the events `settings-request`, `settings-current`, `settings-save` and `pet-command`.
 - **Only one copy runs.** Opening the app again shows the settings of the one already running.
 - **The settings window is never closed, only hidden**, so the pet can show it again.
 - **Rust does only what the webview cannot:** system idle time, credential store, calendar download (blocked by CORS in the webview), the tray icon and quitting.
+- **New break or meeting rules go in `reminders.js`, with a test.** `pet.js` only shows the result.
 - **A new number setting** goes in `DEFAULTS` (`pet.js`), `FIELDS` (`settings.js`) and the form in `settings.html`.
 - **Window positions are physical pixels.** Multiply by the monitor `scaleFactor` when a distance must look the same on every screen.
 - **Releases are automatic.** `.github/workflows/release.yml` runs on merges to `main` that change `src/` or `src-tauri/`; `scripts/release.js` picks the version and writes the notes from the commits, so commit types matter. The version in `tauri.conf.json` is only used for the first release and local builds.
 - **`site/` is the demo page**, in Portuguese, published to GitHub Pages by `.github/workflows/pages.yml`. It runs the real `src/` files in iframes, and `site/demo.js` stands in for Tauri. If `src/` starts to use a new Tauri API or command, add it there too, or the demo breaks.
-- Opened outside Tauri, `index.html` previews the art: `?mode=egg|hatching|idle|walking&say=text`. It needs a local HTTP server, because modules do not load from `file://`.
 
 ## Rules
 
