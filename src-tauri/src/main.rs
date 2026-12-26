@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use tauri::{menu::{Menu, MenuItem}, tray::TrayIconBuilder, Manager};
+
 /// Seconds since the last keyboard or mouse input anywhere on the system.
 #[tauri::command]
 fn idle_seconds() -> f64 {
@@ -84,6 +86,14 @@ fn set_ics_url(url: String) -> Result<(), String> {
     entry.set_password(&normalize_ics_url(&url)?).map_err(|e| e.to_string())
 }
 
+// Error texts never include the link: it is a secret.
+fn status_message(code: u16) -> String {
+    match code {
+        401 | 403 | 404 | 410 => "this link no longer works. Copy it again from your calendar settings.".into(),
+        _ => format!("the calendar server answered {code}. Desktchi tries again every 5 minutes."),
+    }
+}
+
 /// Downloads the saved .ics feed, or returns None when no link is saved.
 /// Done in Rust because the webview blocks cross-origin fetches.
 #[tauri::command]
@@ -95,8 +105,8 @@ async fn fetch_ics() -> Result<Option<String>, String> {
             .call()
             // ureq errors include the URL: keep the secret out of the UI
             .map_err(|e| match e {
-                ureq::Error::Status(code, _) => format!("the calendar server answered {code}"),
-                ureq::Error::Transport(t) => format!("could not reach the calendar ({})", t.kind()),
+                ureq::Error::Status(code, _) => status_message(code),
+                ureq::Error::Transport(_) => "could not connect. Check your internet connection and the link.".into(),
             })?
             .into_string()
             .map(Some)
@@ -111,8 +121,39 @@ fn quit(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+fn show_settings(app: &tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window("settings") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
+// The only way to the settings without a mouse: the pet window can't be reached by keyboard.
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Desktchi", true, None::<&str>)?;
+    let mut tray = TrayIconBuilder::new()
+        .tooltip("Desktchi")
+        .menu(&Menu::with_items(app, &[&settings, &quit])?)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "settings" => show_settings(app),
+            "quit" => app.exit(0),
+            _ => {}
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
+        // Must be the first plugin. Two pets would overwrite each other's state:
+        // opening the app again shows the settings of the one already running.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_settings(app)))
+        .setup(|app| Ok(setup_tray(app)?))
         .invoke_handler(tauri::generate_handler![idle_seconds, set_ics_url, fetch_ics, quit])
         .run(tauri::generate_context!())
         .expect("error while running the app");
@@ -120,7 +161,13 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_ics_url;
+    use super::{normalize_ics_url, status_message};
+
+    #[test]
+    fn dead_link_says_what_to_do() {
+        assert!(status_message(404).contains("Copy it again"));
+        assert!(status_message(500).contains("500"));
+    }
 
     #[test]
     fn accepts_https_and_webcal_only() {
