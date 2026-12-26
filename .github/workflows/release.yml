@@ -1,0 +1,98 @@
+name: release
+
+# Every change to the app that reaches main becomes a release with installers.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, so two merges never pick the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags and commits since the last release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: version
+        run: node scripts/release.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: release-notes.md
+
+  build:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: universal-apple-darwin
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npx tauri build --target "$TARGET" --config "{\"version\":\"$VERSION\"}"
+      # Names without the version keep the releases/latest/download links stable.
+      - name: Collect the installers
+        run: |
+          mkdir installers
+          cd "src-tauri/target/$TARGET/release/bundle"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp nsis/*-setup.exe "$GITHUB_WORKSPACE/installers/Desktchi-windows-x64-setup.exe"
+            cp msi/*.msi "$GITHUB_WORKSPACE/installers/Desktchi-windows-x64.msi"
+          else
+            cp dmg/*.dmg "$GITHUB_WORKSPACE/installers/Desktchi-macos-universal.dmg"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: installers/
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release create "v$VERSION" Desktchi-* --target "$GITHUB_SHA" --title "Desktchi v$VERSION" --notes-file release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
