@@ -42,10 +42,10 @@ export function snooze(state, session, settings, now) {
   return !onlyTest;
 }
 
-// Lines to show now. Each meeting is announced once before it starts and once at the start.
+// Alerts to show now. Each meeting is announced once before it starts and once at the start.
 export function meetingAlerts(events, session, settings, now) {
   const { notified } = session;
-  const lines = [];
+  const alerts = [];
   const soon = upcoming(events, new Date(now - 60_000), new Date(now + settings.remindMinutes * 60_000));
   for (const e of soon) {
     const key = `${e.uid}|${e.start.getTime()}`;
@@ -53,11 +53,11 @@ export function meetingAlerts(events, session, settings, now) {
     const title = e.summary || 'Untitled meeting';
     if (mins > 0 && !notified.has(`${key}|pre`)) {
       notified.add(`${key}|pre`);
-      lines.push(`Meeting in ${mins} min: ${title}`);
+      alerts.push({ meeting: key, text: `Meeting in ${mins} min: ${title}` });
     } else if (mins <= 0 && !notified.has(`${key}|now`)) {
       notified.add(`${key}|pre`).add(`${key}|now`);
-      lines.push(`Meeting starting now: ${title}`);
+      alerts.push({ meeting: key, text: `Meeting starting now: ${title}` });
     }
   }
-  return lines;
+  return alerts;
 }

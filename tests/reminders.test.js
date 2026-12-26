@@ -58,9 +58,10 @@ test('meetings at the same time come together, once before and once at the start
   const start = new Date(NOW + 5 * MIN);
   const events = [{ uid: 'a', start, summary: 'Alpha' }, { uid: 'b', start }];
   const session = freshSession();
-  assert.deepEqual(meetingAlerts(events, session, settings, NOW - MIN), []);
-  assert.deepEqual(meetingAlerts(events, session, settings, NOW), ['Meeting in 5 min: Alpha', 'Meeting in 5 min: Untitled meeting']);
-  assert.deepEqual(meetingAlerts(events, session, settings, NOW + MIN), []);
-  assert.deepEqual(meetingAlerts(events, session, settings, NOW + 5 * MIN), ['Meeting starting now: Alpha', 'Meeting starting now: Untitled meeting']);
-  assert.deepEqual(meetingAlerts(events, session, settings, NOW + 5.5 * MIN), []);
+  const lines = (now) => meetingAlerts(events, session, settings, now).map((a) => a.text);
+  assert.deepEqual(lines(NOW - MIN), []);
+  assert.deepEqual(lines(NOW), ['Meeting in 5 min: Alpha', 'Meeting in 5 min: Untitled meeting']);
+  assert.deepEqual(lines(NOW + MIN), []);
+  assert.deepEqual(lines(NOW + 5 * MIN), ['Meeting starting now: Alpha', 'Meeting starting now: Untitled meeting']);
+  assert.deepEqual(lines(NOW + 5.5 * MIN), []);
 });

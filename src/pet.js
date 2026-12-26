@@ -26,6 +26,7 @@ const fmt = (sec) => `${Math.floor(sec / 3600)}h ${String(Math.floor((sec % 3600
 
 let bubbleTimer;
 let alertUntil = 0; // while a meeting alert is up, other messages wait
+let alertsShown = [];
 function say(text, ms = 8000) {
   if (Date.now() < alertUntil) return;
   const lines = [text].flat();
@@ -40,7 +41,11 @@ function say(text, ms = 8000) {
   if (ms) bubbleTimer = setTimeout(() => { bubble.hidden = true; }, ms);
 }
 
-function alertMeetings(lines, ms) {
+function alertMeetings(alerts, ms) {
+  // Newest first. Alerts still on screen stay, except an older one about the same meeting.
+  const still = Date.now() < alertUntil ? alertsShown.filter((a) => !alerts.some((b) => b.meeting === a.meeting)) : [];
+  alertsShown = [...alerts, ...still];
+  const lines = alertsShown.map((a) => a.text);
   alertUntil = 0;
   // The bubble fits 4 lines.
   say(lines.length > 4 ? [...lines.slice(0, 3), `+${lines.length - 3} more`] : lines, ms);
@@ -61,6 +66,7 @@ function jump() {
 
 // ---- Walking around the screen ----
 let walking = false;
+let walks = 0;
 
 async function screenArea() {
   const mon = await T.window.currentMonitor();
@@ -70,6 +76,8 @@ async function screenArea() {
 async function walk() {
   if (walking) return;
   walking = true;
+  const id = ++walks;
+  const going = () => walking && id === walks; // a new walk ends this one
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // remind without moving
   setMode('walking');
   const win = T.window.getCurrentWindow();
@@ -77,11 +85,11 @@ async function walk() {
   const size = await win.outerSize();
   let { x, y } = await win.outerPosition();
   const speed = 3 * scale;
-  while (walking) {
+  while (going()) {
     const tx = area.position.x + Math.random() * (area.size.width - size.width);
     const ty = area.position.y + Math.random() * (area.size.height - size.height);
     pet.classList.toggle('flip', tx < x);
-    while (walking && Math.hypot(tx - x, ty - y) > speed) {
+    while (going() && Math.hypot(tx - x, ty - y) > speed) {
       const d = Math.hypot(tx - x, ty - y);
       x += ((tx - x) / d) * speed;
       y += ((ty - y) / d) * speed;
@@ -90,6 +98,7 @@ async function walk() {
     }
     await sleep(1000);
   }
+  if (id !== walks) return;
   pet.classList.remove('flip');
   setMode(state.hatched ? 'idle' : 'egg');
 }
@@ -124,8 +133,8 @@ async function migrateCalendarLink() {
 }
 
 function checkMeetings() {
-  const lines = meetingAlerts(events, session, settings, Date.now());
-  if (lines.length) alertMeetings(lines, 60_000);
+  const alerts = meetingAlerts(events, session, settings, Date.now());
+  if (alerts.length) alertMeetings(alerts, 60_000);
 }
 
 // ---- Main loop ----
@@ -152,7 +161,6 @@ async function tick() {
 
   const idle = await T.core.invoke('idle_seconds');
   const check = checkBreak(state, session, settings, { now, idle, elapsed, reminding: walking });
-  if (check.away && walking && now >= alertUntil) bubble.hidden = true;
   if (check.welcomeBack) say('Welcome back! Good break.', 8000);
 
   if (!state.hatched && !hatchingNow && !session.testing && now >= state.createdAt + settings.hatchMinutes * 60_000) hatch();
@@ -162,6 +170,7 @@ async function tick() {
     say(`You've been on the computer for ${fmt(check.seconds)}. Time for a break? Click me to snooze.`, 0);
   } else if (walking) {
     walking = false;
+    if (now >= alertUntil) bubble.hidden = true;
   }
 
   checkMeetings();
@@ -251,7 +260,7 @@ function setupEvents() {
       session.testing = true;
       tick();
     } else if (payload === 'test-meeting') {
-      alertMeetings(['Meeting in 5 min: Test meeting'], 15_000);
+      alertMeetings([{ meeting: 'test', text: 'Meeting in 5 min: Test meeting' }], 15_000);
     } else if (payload === 'hatch-now') {
       state.createdAt = 0;
       tick();
