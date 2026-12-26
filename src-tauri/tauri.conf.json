@@ -30,6 +30,7 @@
         "width": 400,
         "height": 680,
         "preventOverflow": true,
+        "center": true,
         "visible": false,
         "resizable": false
       }
