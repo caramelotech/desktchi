@@ -18,38 +18,52 @@
     <p id="s-error" class="error" role="alert" hidden></p>
 
     <form id="form">
-      <label>Break reminder after (hours of use)
+      <label class="number">Break reminder after (hours of use)
         <input name="maxHours" type="number" min="0.1" step="0.1" required>
       </label>
-      <label>Time away that counts as a break (minutes)
+      <label class="number">Time away that counts as a break (minutes)
         <input name="breakMinutes" type="number" min="1" step="1" required>
       </label>
-      <label>Egg hatches after (minutes)
+      <label class="number">Egg hatches after (minutes)
         <input name="hatchMinutes" type="number" min="1" step="1" required>
       </label>
-      <label>Warn before meetings (minutes)
+      <label class="number">Warn before meetings (minutes)
         <input name="remindMinutes" type="number" min="1" step="1" required>
       </label>
       <label>Calendar link (.ics)
-        <input name="icsUrl" type="password" placeholder="Paste your secret .ics link" autocomplete="off" spellcheck="false">
+        <input name="icsUrl" type="password" placeholder="Paste your secret .ics link" autocomplete="off" spellcheck="false" aria-describedby="ics-help ics-error">
         <small id="ics-help">Google Calendar: Settings → your calendar → “Secret address in iCal format”. Saved encrypted in your system keychain, never shown again.</small>
       </label>
+      <p id="ics-error" class="error" role="alert" hidden></p>
       <button type="button" id="remove-ics" hidden>Remove calendar link</button>
-      <button type="submit" class="primary">Save</button>
-      <p id="saved" class="saved" role="status"></p>
+      <div class="save">
+        <button type="submit" class="primary">Save</button>
+        <p id="saved" class="saved" role="status"></p>
+      </div>
     </form>
 
-    <section class="tests" aria-labelledby="tests-title">
-      <h2 id="tests-title">Try it</h2>
+    <details class="tests">
+      <summary>Try it</summary>
       <div class="buttons">
         <button type="button" data-command="hatch-now">Hatch now</button>
         <button type="button" data-command="test-break">Test break reminder</button>
         <button type="button" data-command="test-meeting">Test meeting alert</button>
-        <button type="button" data-command="reset-egg">New egg</button>
       </div>
-    </section>
+    </details>
 
-    <button type="button" id="quit" class="quit">Quit Desktchi</button>
+    <div class="end">
+      <button type="button" id="new-egg">New egg…</button>
+      <button type="button" id="quit" class="danger">Quit Desktchi</button>
+    </div>
+
+    <dialog id="new-egg-dialog" aria-labelledby="new-egg-title">
+      <h2 id="new-egg-title">Start over with a new egg?</h2>
+      <p>Your pet goes away and the active time goes back to zero. Your settings stay.</p>
+      <form method="dialog">
+        <button autofocus>Keep my pet</button>
+        <button class="danger" data-command="reset-egg">New egg</button>
+      </form>
+    </dialog>
   </main>
   <script type="module" src="settings.js"></script>
 </body>

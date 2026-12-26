@@ -3,11 +3,20 @@ const form = document.getElementById('form');
 const saved = document.getElementById('saved');
 const errorEl = document.getElementById('s-error');
 const FIELDS = ['maxHours', 'breakMinutes', 'hatchMinutes', 'remindMinutes'];
+const icsError = document.getElementById('ics-error');
 const icsInput = form.elements.icsUrl;
 const removeIcs = document.getElementById('remove-ics');
 
 let editing = false;
 form.addEventListener('input', () => { editing = true; });
+
+// The pet's status messages must not erase this one: it is about what was just typed.
+function showIcsError(text) {
+  icsError.textContent = text;
+  icsError.hidden = !text;
+  icsInput.setAttribute('aria-invalid', String(!!text));
+}
+icsInput.addEventListener('input', () => showIcsError(''));
 
 T.event.listen('settings-current', ({ payload }) => {
   if (!editing) for (const f of FIELDS) form.elements[f].value = payload.settings[f];
@@ -34,30 +43,51 @@ form.addEventListener('submit', async (e) => {
     try {
       await T.core.invoke('set_ics_url', { url });
     } catch (err) {
-      errorEl.hidden = false;
-      errorEl.textContent = `Calendar: ${err}`;
+      showIcsError(String(err));
+      icsInput.focus();
       return;
     }
     icsInput.value = '';
   }
+  showIcsError('');
   editing = false;
   saveNumbers();
   flash('Saved.');
 });
 
 removeIcs.addEventListener('click', async () => {
-  await T.core.invoke('set_ics_url', { url: '' });
-  saveNumbers();
+  try {
+    await T.core.invoke('set_ics_url', { url: '' });
+  } catch (err) {
+    showIcsError(String(err));
+    return;
+  }
+  showIcsError('');
+  T.event.emit('pet-command', 'refresh-calendar');
   flash('Calendar link removed.');
 });
 
 document.querySelectorAll('[data-command]').forEach((b) => {
   b.addEventListener('click', () => T.event.emit('pet-command', b.dataset.command));
 });
+document.getElementById('new-egg').addEventListener('click', () => document.getElementById('new-egg-dialog').showModal());
 document.getElementById('quit').addEventListener('click', () => T.core.invoke('quit'));
 
 const win = T.window.getCurrentWindow();
-win.onCloseRequested((e) => { e.preventDefault(); win.hide(); });
-win.onFocusChanged(({ payload: focused }) => { if (focused) T.event.emit('settings-request'); });
-setInterval(() => T.event.emit('settings-request'), 5000);
+let open = false;
+win.onCloseRequested((e) => {
+  e.preventDefault();
+  open = false;
+  // Drop unsaved edits, so the form shows the real settings next time.
+  editing = false;
+  icsInput.value = '';
+  showIcsError('');
+  win.hide();
+});
+win.onFocusChanged(({ payload: focused }) => {
+  if (!focused) return;
+  open = true;
+  T.event.emit('settings-request');
+});
+setInterval(() => { if (open) T.event.emit('settings-request'); }, 5000);
 T.event.emit('settings-request');
