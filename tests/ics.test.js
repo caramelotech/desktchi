@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import rrule from 'rrule';
 
 globalThis.rrule = rrule;
-const { parseIcs, parseIcsDate, upcoming } = await import('./ics.js');
+const { parseIcs, parseIcsDate, upcoming } = await import('../src/ics.js');
 
 const ics = (body) => `BEGIN:VCALENDAR\r\n${body.trim().split('\n').map((l) => l.trim()).join('\r\n')}\r\nEND:VCALENDAR`;
 

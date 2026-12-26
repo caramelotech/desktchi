@@ -1,9 +1,9 @@
 import { parseIcs, upcoming } from './ics.js';
+import { checkBreak, freshSession, meetingAlerts, snooze } from './reminders.js';
 
 const T = window.__TAURI__;
 const TICK_MS = 15_000;
 const CALENDAR_REFRESH_MS = 5 * 60_000;
-const SNOOZE_MS = 15 * 60_000;
 const DEFAULTS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
@@ -16,6 +16,7 @@ const load = (key, defaults) => {
 
 let settings = load('settings', DEFAULTS);
 let state = load('state', freshState());
+const session = freshSession();
 const save = () => {
   localStorage.setItem('settings', JSON.stringify(settings));
   localStorage.setItem('state', JSON.stringify(state));
@@ -24,11 +25,27 @@ const save = () => {
 const fmt = (sec) => `${Math.floor(sec / 3600)}h ${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}m`;
 
 let bubbleTimer;
+let alertUntil = 0; // while a meeting alert is up, other messages wait
 function say(text, ms = 8000) {
-  bubble.textContent = text;
+  if (Date.now() < alertUntil) return;
+  const lines = [text].flat();
+  bubble.replaceChildren(...lines.map((line) => {
+    const span = document.createElement('span');
+    span.textContent = line;
+    return span;
+  }));
+  bubble.classList.toggle('list', lines.length > 1);
   bubble.hidden = false;
   clearTimeout(bubbleTimer);
   if (ms) bubbleTimer = setTimeout(() => { bubble.hidden = true; }, ms);
+}
+
+function alertMeetings(lines, ms) {
+  alertUntil = 0;
+  // The bubble fits 4 lines.
+  say(lines.length > 4 ? [...lines.slice(0, 3), `+${lines.length - 3} more`] : lines, ms);
+  alertUntil = Date.now() + ms;
+  jump();
 }
 
 function setMode(mode) {
@@ -53,6 +70,7 @@ async function screenArea() {
 async function walk() {
   if (walking) return;
   walking = true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // remind without moving
   setMode('walking');
   const win = T.window.getCurrentWindow();
   const { area, scale } = await screenArea();
@@ -80,7 +98,6 @@ async function walk() {
 let events = [];
 let calendarError = '';
 let calendarLinked = false;
-const notified = new Set();
 
 async function refreshCalendar() {
   try {
@@ -107,22 +124,8 @@ async function migrateCalendarLink() {
 }
 
 function checkMeetings() {
-  const now = Date.now();
-  const soon = upcoming(events, new Date(now - 60_000), new Date(now + settings.remindMinutes * 60_000));
-  for (const e of soon) {
-    const key = `${e.uid}|${e.start.getTime()}`;
-    const mins = Math.round((e.start - now) / 60_000);
-    const title = e.summary || 'Untitled meeting';
-    if (mins > 0 && !notified.has(`${key}|pre`)) {
-      notified.add(`${key}|pre`);
-      say(`Meeting in ${mins} min: ${title}`, 60_000);
-      jump();
-    } else if (mins <= 0 && !notified.has(`${key}|now`)) {
-      notified.add(`${key}|pre`).add(`${key}|now`);
-      say(`Meeting starting now: ${title}`, 60_000);
-      jump();
-    }
-  }
+  const lines = meetingAlerts(events, session, settings, Date.now());
+  if (lines.length) alertMeetings(lines, 60_000);
 }
 
 // ---- Main loop ----
@@ -148,20 +151,15 @@ async function tick() {
   lastTick = now;
 
   const idle = await T.core.invoke('idle_seconds');
-  if (idle >= settings.breakMinutes * 60) {
-    if (walking) say('Welcome back! Good break.', 8000);
-    state.activeSeconds = 0;
-    state.snoozeUntil = 0;
-  } else {
-    state.activeSeconds += elapsed;
-  }
+  const check = checkBreak(state, session, settings, { now, idle, elapsed, reminding: walking });
+  if (check.away && walking && now >= alertUntil) bubble.hidden = true;
+  if (check.welcomeBack) say('Welcome back! Good break.', 8000);
 
-  if (!state.hatched && !hatchingNow && now >= state.createdAt + settings.hatchMinutes * 60_000) hatch();
+  if (!state.hatched && !hatchingNow && !session.testing && now >= state.createdAt + settings.hatchMinutes * 60_000) hatch();
 
-  const overLimit = state.activeSeconds >= settings.maxHours * 3600 && now >= state.snoozeUntil;
-  if (state.hatched && overLimit) {
+  if (check.remind) {
     if (!walking) walk();
-    say(`You've been on the computer for ${fmt(state.activeSeconds)}. Time for a break?`, 0);
+    say(`You've been on the computer for ${fmt(check.seconds)}. Time for a break? Click me to snooze.`, 0);
   } else if (walking) {
     walking = false;
   }
@@ -175,8 +173,9 @@ function status() {
   const next = upcoming(events, new Date(now), new Date(now + 7 * 86_400_000))[0];
   return {
     active: fmt(state.activeSeconds),
+    hatched: state.hatched,
     egg: state.hatched ? 'Hatched' : `Hatches in ${Math.max(0, Math.ceil((state.createdAt + settings.hatchMinutes * 60_000 - now) / 60_000))} min`,
-    nextMeeting: next ? `${next.start.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${next.summary || 'Untitled'}` : 'None found',
+    nextMeeting: next ? `${next.start.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${next.summary || 'Untitled'}` : calendarError ? 'Unavailable' : calendarLinked ? 'None in the next 7 days' : 'No calendar linked',
     calendarError,
     calendarLinked,
   };
@@ -194,7 +193,7 @@ function setupPointer() {
     dragged = false;
   });
   pet.addEventListener('mousemove', (e) => {
-    if (!start || dragged || walking || !(e.buttons & 1)) return;
+    if (!start || dragged || pet.classList.contains('walking') || !(e.buttons & 1)) return;
     if (Math.hypot(e.screenX - start.x, e.screenY - start.y) > 4) {
       dragged = true;
       win.startDragging();
@@ -212,15 +211,20 @@ function setupPointer() {
     await settingsWin.unminimize();
     await settingsWin.setFocus();
   });
-  bubble.addEventListener('click', () => { if (!walking) bubble.hidden = true; });
+  bubble.addEventListener('click', () => {
+    if (walking && Date.now() >= alertUntil) return onClick();
+    alertUntil = 0;
+    bubble.hidden = true;
+  });
 }
 
 function onClick() {
+  alertUntil = 0;
   if (walking) {
     walking = false;
-    state.snoozeUntil = Date.now() + SNOOZE_MS;
+    const snoozed = snooze(state, session, settings, Date.now());
     save();
-    say("Okay! I'll ask again in 15 minutes.", 6000);
+    say(snoozed ? "Okay! I'll ask again in 15 minutes." : 'Test over. In a real reminder, a click gives you 15 more minutes.', 6000);
   } else if (!state.hatched) {
     say('It feels warm in here…', 4000);
   } else {
@@ -244,19 +248,18 @@ function setupEvents() {
   });
   T.event.listen('pet-command', ({ payload }) => {
     if (payload === 'test-break') {
-      state.hatched = true;
-      state.activeSeconds = settings.maxHours * 3600;
-      state.snoozeUntil = 0;
-      setMode(walking ? 'walking' : 'idle');
+      session.testing = true;
       tick();
     } else if (payload === 'test-meeting') {
-      say('Meeting in 5 min: Test meeting', 15_000);
-      jump();
+      alertMeetings(['Meeting in 5 min: Test meeting'], 15_000);
     } else if (payload === 'hatch-now') {
       state.createdAt = 0;
       tick();
+    } else if (payload === 'refresh-calendar') {
+      refreshCalendar().then(reply);
     } else if (payload === 'reset-egg') {
-      walking = false;
+      walking = session.testing = false;
+      alertUntil = 0;
       state = freshState();
       save();
       setMode('egg');
