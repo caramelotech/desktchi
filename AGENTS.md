@@ -13,7 +13,7 @@ User-facing behavior and known limits are in `README.md`. Update it when they ch
 ```sh
 npm install
 npm run dev      # compile and open the app (slow the first time)
-npm test         # calendar, reminder and release notes tests in tests/ (node --test)
+npm test         # all JavaScript tests, in tests/ (node --test)
 npm run build    # installers in src-tauri/target/release/bundle/
 npm run site     # copy src/ to site/app/, then serve site/ with any static server
 cargo test --manifest-path src-tauri/Cargo.toml   # Rust tests
@@ -31,7 +31,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 
 | File | Role |
 | --- | --- |
-| `src/pet.js` | Pet window (`main`): state, 15 s tick, walking, speech bubble, pointer |
+| `src/pet.js` | Pet window (`main`): state, 15 s tick, walking, speech bubble, pointer, tested in `tests/pet.test.js` with a fake window and clock |
 | `src/settings.js` | Settings window (`settings`): form and test buttons |
 | `src/ics.js` | `.ics` parser and recurrence, with no DOM or Tauri, tested in `tests/ics.test.js` |
 | `src/reminders.js` | Break and meeting alert rules, with no DOM or Tauri, tested in `tests/reminders.test.js` |
