@@ -35,6 +35,8 @@ In the settings you can change:
 
 When it is time for a break, the pet walks around the screen until you take one or click it. If the system asks for reduced motion, it stays still and only shows the message.
 
+The end of the settings shows the version you have. Compare it with the [releases](https://github.com/caramelotech/desktchi/releases) to see if there is a new one.
+
 ## Connect your calendar
 
 Desktchi reads any calendar that gives you a private `.ics` link. In Google Calendar:

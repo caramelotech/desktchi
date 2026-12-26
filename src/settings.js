@@ -73,6 +73,8 @@ document.querySelectorAll('[data-command]').forEach((b) => {
 document.getElementById('new-egg').addEventListener('click', () => document.getElementById('new-egg-dialog').showModal());
 document.getElementById('quit').addEventListener('click', () => T.core.invoke('quit'));
 
+T.app.getVersion().then((v) => { document.getElementById('version').textContent = `Desktchi ${v}`; });
+
 const win = T.window.getCurrentWindow();
 let open = false;
 win.onCloseRequested((e) => {

@@ -92,6 +92,7 @@ window.attachTauri = (win, label) => {
   win.__TAURI__ = {
     core: { invoke: async (name, args) => commands[name](args) },
     event: { emit, listen },
+    app: { getVersion: async () => 'demo' },
     window: {
       getCurrentWindow: () => (label === 'main' ? petWindow : settingsWindow),
       Window: { getByLabel: async () => settingsWindow },
