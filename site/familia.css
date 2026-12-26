@@ -1,4 +1,4 @@
-/* Caramelo Tech: cores da família de projetos, v0.5
+/* Caramelo Tech: cores da família de projetos, v0.6
    Copie para o projeto, importe depois de tokens.css e marque o projeto:
    <html data-projeto="flaguinho">
    A Caramelo Tech, o site e os labs não usam este arquivo. */
@@ -45,10 +45,12 @@
   --ct-destaque-suave: light-dark(#F4E7DD, #463A32);
 }
 
-/* Anil */
+/* Hortelã, a cor do pet: claro demais para texto no tema claro, por isso o link usa um verde escuro */
 [data-projeto][data-projeto="desktchi"] {
-  --ct-destaque: light-dark(#2F4699, #A9B8F2);
-  --ct-destaque-suave: light-dark(#E5E7EF, #383B43);
+  --ct-destaque: #9FD8B8;
+  --ct-destaque-suave: light-dark(#E2EFE7, #34403A);
+  --ct-sobre-destaque: #1E1D1B;
+  --ct-link: light-dark(#256B4A, #9FD8B8);
 }
 
 /* Ameixa */

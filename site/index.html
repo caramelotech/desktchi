@@ -25,6 +25,7 @@
   <header class="topo largura">
     <span class="marca"><img src="icon.svg" alt="" width="32" height="32">Desktchi</span>
     <nav aria-label="Principal">
+      <a href="https://github.com/caramelotech/desktchi/releases/latest">Baixar</a>
       <a href="#rodar">Como rodar</a>
       <a href="https://github.com/caramelotech/desktchi">GitHub</a>
       <button class="tema" id="tema" type="button" aria-label="Trocar entre tema claro e escuro" title="Trocar tema">
@@ -63,7 +64,7 @@
         <button class="botao discreto reabrir" id="reabrir" type="button" hidden>Abrir o Desktchi de novo</button>
         <div class="barra-tarefas" aria-hidden="true"><span id="relogio"></span></div>
       </div>
-      <p class="legenda nota">Este é o código do próprio app rodando no navegador, por enquanto só em inglês. Arraste o pet com o mouse, clique nele para adiar a pausa ou use o botão direito para abrir os ajustes. Nada do que você mudar aqui fica salvo.</p>
+      <p class="legenda nota">Este é o código do próprio app rodando no navegador, por enquanto só em inglês. Arraste o pet com o mouse, clique nele para adiar a pausa ou use o botão direito para abrir os ajustes. No celular, toque no pet para adiar a pausa e use o botão “Abrir ajustes”. Nada do que você mudar aqui fica salvo.</p>
       <noscript><p class="legenda">A demonstração precisa de JavaScript. Você também pode <a href="https://github.com/caramelotech/desktchi#desktchi">ver a animação no GitHub</a>.</p></noscript>
     </section>
 
@@ -99,13 +100,13 @@
       <div>
         <h2>O que ainda não funciona</h2>
         <p>O Desktchi é um protótipo. Ele não roda no Linux, e a área transparente em volta do pet ainda recebe os cliques.</p>
-        <p>Ainda não publicamos um instalador. Por enquanto, você roda pelo código.</p>
+        <p>O instalador ainda não é assinado. Por isso, o Windows e o macOS mostram um aviso na primeira vez.</p>
       </div>
     </section>
 
     <section class="largura" id="rodar" aria-labelledby="rodar-titulo">
       <h2 id="rodar-titulo">Como rodar</h2>
-      <p>Instale o <a href="https://nodejs.org">Node 22</a> e o <a href="https://rustup.rs">Rust</a>. No Windows, o Rust também precisa das ferramentas de C++ do Visual Studio. Depois, rode no terminal:</p>
+      <p>Para só usar, <a href="https://github.com/caramelotech/desktchi/releases/latest">baixe o instalador para Windows ou macOS</a>. Para rodar pelo código, instale o <a href="https://nodejs.org">Node 22</a> e o <a href="https://rustup.rs">Rust</a>. No Windows, o Rust também precisa das ferramentas de C++ do Visual Studio. Depois, rode no terminal:</p>
       <pre tabindex="0" aria-label="Comandos para rodar"><code>git clone https://github.com/caramelotech/desktchi
 cd desktchi
 npm install
