@@ -21,7 +21,7 @@ cargo test --manifest-path src-tauri/Cargo.toml   # Rust tests
 
 The `Makefile` wraps these: `make run`, `make build`, `make test` and `make site`.
 
-- Requires Node 22 and Rust (`rustup`); on Windows, also the Visual Studio C++ Build Tools. `cargo metadata ... program not found` means Rust is missing or not in the PATH.
+- Requires Node 24 and Rust (`rustup`); on Windows, also the Visual Studio C++ Build Tools. `cargo metadata ... program not found` means Rust is missing or not in the PATH.
 - The ignored Rust test `keychain_roundtrip` changes the real system credential store. Do not run it unless asked.
 - CI runs `npm test`, the Rust tests and `npx tauri build` on Windows and macOS: `release.yml` on `main` when `src/` or `src-tauri/` changes, `build.yml` on pull requests and every other push to `main`.
 

@@ -64,7 +64,7 @@ Anyone with this link can read your calendar, so don't share it.
 
 ## Development
 
-Needs Node 22 and Rust ([rustup](https://rustup.rs)). On Windows, Rust also needs the [Visual Studio C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
+Needs Node 24 and Rust ([rustup](https://rustup.rs)). On Windows, Rust also needs the [Visual Studio C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
 
 ```sh
 make run         # install the npm packages if missing and run the app
