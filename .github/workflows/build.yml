@@ -15,7 +15,9 @@ jobs:
     strategy:
       matrix:
         os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # GitHub's arm64 Macs are often unavailable, so this uses an Intel one.
+    # The matrix keeps macos-latest because main requires the check by that name.
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

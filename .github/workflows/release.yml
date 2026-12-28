@@ -44,7 +44,7 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-latest
+          - os: macos-15-intel # arm64 Macs are often unavailable; the app is universal anyway
             target: universal-apple-darwin
     runs-on: ${{ matrix.os }}
     defaults:
