@@ -54,6 +54,7 @@ body {
   overflow-wrap: anywhere;
 }
 .bubble.list span { -webkit-line-clamp: 1; word-break: break-all; }
+.bubble.list span.wrap { -webkit-line-clamp: 3; word-break: normal; }
 
 .pet {
   width: 100px;
@@ -105,3 +106,31 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
 }
+
+/* Meeting notes: answers in the bubble and a red dot while recording. */
+.bubble .choices, .bubble.list .choices { display: flex; word-break: normal; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; -webkit-line-clamp: unset; }
+.bubble button {
+  font: inherit;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 2px solid #3b2f2a;
+  background: #fff4dc;
+  color: #3b2f2a;
+  cursor: pointer;
+}
+.bubble button:hover, .bubble button:focus-visible { background: #9fd8b8; }
+.pet { position: relative; }
+.pet.recording::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d64545;
+  border: 2px solid #3b2f2a;
+  animation: rec 1.4s ease-in-out infinite;
+}
+@keyframes rec { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .pet.recording::after { animation: none; } }

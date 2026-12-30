@@ -1,10 +1,14 @@
 import { parseIcs, upcoming } from './ics.js';
-import { checkBreak, freshSession, meetingAlerts, snooze } from './reminders.js';
+import { HELP_LEVELS, WORK_DEFAULTS, dailyBrief, endOfDay, forgottenTasks, meetingContext, meetingGap, turnOffHelp } from './proactive.js';
+import { answerNotes, checkBreak, freshSession, meetingAlerts, notesAnswers, notesOffer, snooze } from './reminders.js';
 
 const T = window.__TAURI__;
 const TICK_MS = 15_000;
 const CALENDAR_REFRESH_MS = 5 * 60_000;
-const DEFAULTS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
+const NUMBERS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
+const MODELS = ['base', 'small', 'medium'];
+const SUMMARIES = ['off', 'ollama', 'claude'];
+const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', help: 'light', myName: '', ...WORK_DEFAULTS };
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
 const pet = document.getElementById('pet');
@@ -31,8 +35,10 @@ function say(text, ms = 8000) {
   if (Date.now() < alertUntil) return;
   const lines = [text].flat();
   bubble.replaceChildren(...lines.map((line) => {
+    // A line is a string, or { text, wrap } for one that may take more than one line in a list.
     const span = document.createElement('span');
-    span.textContent = line;
+    span.textContent = typeof line === 'string' ? line : line.text;
+    if (line.wrap) span.className = 'wrap';
     return span;
   }));
   bubble.classList.toggle('list', lines.length > 1);
@@ -45,12 +51,109 @@ function alertMeetings(alerts, ms) {
   // Newest first. Alerts still on screen stay, except an older one about the same meeting.
   const still = Date.now() < alertUntil ? alertsShown.filter((a) => !alerts.some((b) => b.meeting === a.meeting)) : [];
   alertsShown = [...alerts, ...still];
-  const lines = alertsShown.map((a) => a.text);
+  const lines = alertsShown.map((a) => (a.wrap ? a : a.text));
   alertUntil = 0;
   // The bubble fits 4 lines.
   say(lines.length > 4 ? [...lines.slice(0, 3), `+${lines.length - 3} more`] : lines, ms);
   alertUntil = Date.now() + ms;
   jump();
+}
+
+// A question in the bubble. Stays up like a meeting alert, until answered or `ms` passes.
+function ask(text, choices, ms = 60_000) {
+  alertUntil = 0;
+  say(text, ms);
+  const row = document.createElement('span');
+  row.className = 'choices';
+  for (const [label, action] of choices) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      alertUntil = 0;
+      bubble.hidden = true;
+      action();
+    });
+    row.append(b);
+  }
+  bubble.append(row);
+  alertUntil = Date.now() + ms;
+}
+
+// ---- Meeting notes (RFC 001, phase 1) ----
+let recording = false;
+
+function showRecording(on) {
+  recording = on;
+  pet.classList.toggle('recording', on);
+}
+
+const LABELS = { yes: 'Yes', no: 'No', always: 'Always for this one' };
+
+function askNotes(alert, context) {
+  ask(
+    [`Take notes of “${alert.title}”?`, ...(context ? [{ text: context, wrap: true }] : []), 'Let everyone know you are recording.'],
+    notesAnswers(alert).map((answer) => [LABELS[answer], () => {
+      const record = answerNotes(alert, answer, state);
+      save();
+      if (record) startNotes(alert);
+    }]),
+  );
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+
+async function startNotes(alert, always = false) {
+  const d = alert.start;
+  const meeting = {
+    title: alert.title,
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    start: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    attendees: alert.attendees ?? [],
+  };
+  try {
+    await T.core.invoke('start_recording', { meeting, model: settings.notesModel, keepAudio: settings.keepAudio });
+  } catch (err) {
+    say(`I can't take notes: ${err}`, 10_000);
+    return;
+  }
+  showRecording(true);
+  jump();
+  alertUntil = 0;
+  say(always ? `Taking notes of “${alert.title}”, as you asked. Click me to stop.` : 'Taking notes. Click me to stop.', 8000);
+}
+
+async function stopNotes() {
+  showRecording(false);
+  say('Finishing the note…', 0);
+  try {
+    await T.core.invoke('stop_recording');
+  } catch (err) {
+    bubble.hidden = true;
+    say(String(err), 10_000);
+    return;
+  }
+  bubble.hidden = true;
+  digest.at = 0; // a new note: read the notes again next time
+  if (settings.summary !== 'off') {
+    say('Note saved. Writing the summary and the diagram…', 0);
+    try {
+      await T.core.invoke('summarize_last_note', { provider: settings.summary, ollamaModel: settings.ollamaModel });
+    } catch (err) {
+      bubble.hidden = true;
+      ask(`Note saved, without a summary: ${err}`, [
+        ['Open', () => T.core.invoke('open_last_note').catch((e) => say(String(e), 8000))],
+        ['OK', () => {}],
+      ], 30_000);
+      return;
+    }
+    bubble.hidden = true;
+  }
+  ask('Note saved. Open it?', [
+    ['Open', () => T.core.invoke('open_last_note').catch((err) => say(String(err), 8000))],
+    ['Not now', () => {}],
+  ], 30_000);
 }
 
 function setMode(mode) {
@@ -132,9 +235,58 @@ async function migrateCalendarLink() {
   save();
 }
 
-function checkMeetings() {
+// ---- Help during the day (proactive.js) ----
+let digest = { at: 0, notes: [] };
+
+// Titles, dates and open tasks of the notes, read again at most every 5 minutes.
+async function recentNotes() {
+  if (Date.now() - digest.at < 5 * 60_000) return digest.notes;
+  let notes = [];
+  try {
+    notes = (await T.core.invoke('notes_digest')) ?? [];
+  } catch {
+    // No notes folder yet: nothing to say.
+  }
+  digest = { at: Date.now(), notes };
+  return notes;
+}
+
+const HELP_EVERY_MS = 60 * 60_000; // summaries and reminders: at most one per hour
+
+function showHelp(kind, lines) {
+  save();
+  ask(lines, [
+    ['OK', () => {}],
+    ["Don't show this again", () => { turnOffHelp(kind, state); save(); }],
+  ], 60_000);
+}
+
+async function maybeHelp(idle) {
+  if (settings.help !== 'on' || recording || walking || idle > 60 || !state.hatched || Date.now() < alertUntil) return;
+  const now = Date.now();
+  // Between two meetings the moment is short, so it doesn't wait for the hourly limit.
+  const gap = calendarError ? null : meetingGap(events, settings, state, session, now);
+  if (gap) return showHelp('gap', [gap]);
+  if (now - (state.lastHelpAt ?? 0) < HELP_EVERY_MS) return;
+  const notes = await recentNotes();
+  const help = (!calendarError && [['brief', dailyBrief(events, notes, settings, state, now)], ['endofday', endOfDay(events, notes, settings, state, now)]].find(([, l]) => l))
+    || [['forgotten', forgottenTasks(notes, settings, state, now)]].find(([, l]) => l);
+  if (!help) return;
+  state.lastHelpAt = now;
+  showHelp(...help);
+}
+
+async function checkMeetings() {
   const alerts = meetingAlerts(events, session, settings, Date.now());
-  if (alerts.length) alertMeetings(alerts, 60_000);
+  if (!alerts.length) return;
+  const notes = settings.help === 'off' ? [] : await recentNotes();
+  const context = alerts.map((a) => meetingContext(a, notes, settings, state)).find(Boolean);
+  alertMeetings(context ? [...alerts, { meeting: 'context', text: context, wrap: true }] : alerts, 60_000);
+  for (const alert of alerts) {
+    const offer = notesOffer(alert, settings, state, session, { recording });
+    if (offer === 'record') return startNotes(alert, true);
+    if (offer === 'ask') return askNotes(alert, context);
+  }
 }
 
 // ---- Main loop ----
@@ -173,7 +325,8 @@ async function tick() {
     if (now >= alertUntil) bubble.hidden = true;
   }
 
-  checkMeetings();
+  await checkMeetings();
+  await maybeHelp(idle);
   save();
 }
 
@@ -229,7 +382,9 @@ function setupPointer() {
 
 function onClick() {
   alertUntil = 0;
-  if (walking) {
+  if (recording) {
+    stopNotes();
+  } else if (walking) {
     walking = false;
     const snoozed = snooze(state, session, settings, Date.now());
     save();
@@ -248,7 +403,17 @@ function setupEvents() {
   T.event.listen('settings-request', reply);
   T.event.listen('settings-save', async ({ payload }) => {
     const next = { ...DEFAULTS };
-    for (const k of Object.keys(DEFAULTS)) next[k] = Number(payload[k]) > 0 ? Number(payload[k]) : DEFAULTS[k];
+    for (const k of Object.keys(NUMBERS)) next[k] = Number(payload[k]) > 0 ? Number(payload[k]) : NUMBERS[k];
+    next.notes = payload.notes === true;
+    next.notesModel = MODELS.includes(payload.notesModel) ? payload.notesModel : DEFAULTS.notesModel;
+    next.keepAudio = payload.keepAudio === true;
+    next.summary = SUMMARIES.includes(payload.summary) ? payload.summary : DEFAULTS.summary;
+    next.ollamaModel = /^[\w.:/-]{1,100}$/.test(payload.ollamaModel ?? '') ? payload.ollamaModel : DEFAULTS.ollamaModel;
+    next.help = HELP_LEVELS.includes(payload.help) ? payload.help : DEFAULTS.help;
+    next.myName = String(payload.myName ?? '').trim().slice(0, 80);
+    const hour = (v) => (Number.isInteger(Number(v)) && v !== '' ? Number(v) : NaN);
+    const [ws, we] = [hour(payload.workStart), hour(payload.workEnd)];
+    Object.assign(next, ws >= 0 && we <= 24 && ws < we ? { workStart: ws, workEnd: we } : WORK_DEFAULTS);
     settings = next;
     save();
     await refreshCalendar();
@@ -269,7 +434,8 @@ function setupEvents() {
     } else if (payload === 'reset-egg') {
       walking = session.testing = false;
       alertUntil = 0;
-      state = freshState();
+      // A new pet, but the person's choices stay: "always take notes" and "don't show this again".
+      state = { ...freshState(), notesAlways: state.notesAlways, helpOff: state.helpOff, briefDay: state.briefDay };
       save();
       setMode('egg');
       say('A new egg!', 4000);
@@ -291,6 +457,13 @@ async function start() {
   save();
   setupPointer();
   setupEvents();
+  // The settings window is never closed, but the pet's page can reload: ask Rust.
+  showRecording(Boolean((await T.core.invoke('recording_status'))?.recording));
+  T.event.listen('recording-changed', ({ payload }) => showRecording(payload === true));
+  T.event.listen('recording-silent', () => {
+    alertUntil = 0;
+    say("I hear only silence. Is the microphone allowed for Desktchi in the system's privacy settings?", 20_000);
+  });
   await migrateCalendarLink();
   await refreshCalendar();
   tick();

@@ -49,10 +49,48 @@ The pet then warns you before each meeting and when it starts. It checks the cal
 
 Anyone with this link can read your calendar, so don't share it.
 
+## Help during the day
+
+In **Settings → Help during the day**, choose how much the pet speaks up:
+
+- **Only breaks and meeting alerts.**
+- **Also what is still open before a meeting** (default): with the meeting alert, the open tasks from the last note of a meeting with the same title, like "Still open from Dec 22: Carlos: roteiro".
+- **Also the day**:
+  - a summary, once, at the start of your working day: meetings left, the first free hour and, with your name filled in, your open tasks in meeting notes;
+  - a short break when a meeting ends and the next one starts in 3 to 15 minutes;
+  - once a day, the oldest task with your name that has been open for a week or more;
+  - in the last hour of your working day, how many meetings, notes, decisions and tasks the day had.
+
+Set your working hours there too (8 am to 6 pm by default). Summaries and reminders come at most once an hour, and each message has **Don't show this again**. Nothing leaves your computer: it reads your calendar and your meeting notes.
+
+## Meeting notes
+
+Desktchi can take notes of a meeting from your microphone. It is off until you turn it on in **Settings → Meeting notes**.
+
+1. Turn on **Offer to take notes before meetings**, choose a transcription model and save. The model downloads once (142 MB to 1.5 GB). **Small** is the default.
+2. When a meeting alert comes, the pet asks whether to take notes. For a repeating meeting you can answer **Always for this one**; it then records that meeting without asking, until you turn notes off.
+3. While it records, the pet shows a red dot. Click the pet to stop.
+4. The note goes to `Documents/Desktchi/reunioes/` (or the folder you choose in the settings), as Markdown with the date, start time, attendees and the transcript with times. Attendees are `[[links]]` and the note links to the day's note, so in [Obsidian](https://obsidian.md) meetings show up next to people in the graph; choose a folder inside your vault to use it.
+
+Tell everyone in the meeting before you record.
+
+### Summary and diagram
+
+In **Summary, decisions, tasks and diagram**, choose who writes them after the meeting:
+
+- **Off** (default): the note has only the transcript.
+- **Ollama, on this computer**: needs the [Ollama](https://ollama.com) app and a model (`ollama pull llama3.1:8b`). Nothing leaves your computer.
+- **Claude API**: paste an API key, saved in your system keychain. The transcript is sent to Anthropic, which bills your account.
+
+The note then starts with the summary, decisions, tasks as checkboxes with `[[owner]]`, and a Mermaid diagram. An editable `.excalidraw` copy of the diagram goes next to the note; it opens in excalidraw.com and in the Excalidraw plugin for Obsidian. If you edit the note before the summary arrives, the summary goes to a separate `-resumo.md` file.
+
 ## Privacy
 
 - Desktchi asks the system how long ago you last used the keyboard or mouse. It does not read what you type.
 - The calendar link is stored encrypted in the system credential store (macOS Keychain or Windows Credential Manager) and is only used to download your calendar.
+- Meeting notes are transcribed on your computer. Audio is not saved unless you choose to keep it. Only the model download uses the internet, from Hugging Face, and the file is checked against its known SHA-256.
+- Notes keep attendee names from the calendar, never their e-mail addresses.
+- The meeting summary is off by default. With Ollama it stays on your computer; with the Claude API the transcript goes to Anthropic. The API key is stored in the system credential store.
 
 ## Known limits
 
@@ -60,6 +98,10 @@ Anyone with this link can read your calendar, so don't share it.
 - The transparent area around the pet still catches clicks.
 - On macOS, a new version may ask once for keychain access, because the app is not signed.
 - macOS builds use Tauri's private API for transparency, so they can't go to the Mac App Store as is.
+- Meeting notes record only your microphone: in a call, the note has only your side. Nobody is told apart.
+- Notes are in Portuguese.
+- If the computer can't keep up with the transcription for more than about 20 minutes, the note marks the stretch it skipped.
+- macOS 10.15 (Catalina) or newer: the transcription library needs it.
 - Linux is not supported: idle time always reads as active, and Wayland blocks moving windows.
 
 ## Development

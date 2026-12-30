@@ -1,0 +1,4 @@
+# whisper.cpp uses std::filesystem, which macOS has since 10.15. `tauri build` takes the value
+# from bundle.macOS.minimumSystemVersion; this keeps plain `cargo build` and `cargo test` in step.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "10.15"

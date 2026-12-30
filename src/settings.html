@@ -36,6 +36,65 @@
       </label>
       <p id="ics-error" class="error" role="alert" hidden></p>
       <button type="button" id="remove-ics" hidden>Remove calendar link</button>
+      <fieldset class="notes">
+        <legend>Help during the day</legend>
+        <label>When the pet speaks up
+          <select name="help" aria-describedby="help-help">
+            <option value="off">Only breaks and meeting alerts</option>
+            <option value="light">Also what is still open before a meeting</option>
+            <option value="on">Also the day: summary, breaks between meetings, old tasks, end of day</option>
+          </select>
+        </label>
+        <small id="help-help">Uses your calendar and meeting notes, on this computer only.</small>
+        <div class="hours">
+          <label class="number">Working day starts at (hour)
+            <input name="workStart" type="number" min="0" max="23" step="1">
+          </label>
+          <label class="number">Working day ends at (hour)
+            <input name="workEnd" type="number" min="1" max="24" step="1">
+          </label>
+        </div>
+        <label>Your name, as it shows up in meeting notes
+          <input name="myName" type="text" autocomplete="name" spellcheck="false" placeholder="Ana">
+        </label>
+      </fieldset>
+      <fieldset class="notes">
+        <legend>Meeting notes</legend>
+        <label class="check"><input name="notes" type="checkbox"> Offer to take notes before meetings</label>
+        <label>Transcription model
+          <select name="notesModel" aria-describedby="model-status">
+            <option value="base">Base · 142 MB · fast, more mistakes</option>
+            <option value="small">Small · 466 MB · recommended</option>
+            <option value="medium">Medium · 1.5 GB · for a fast computer</option>
+          </select>
+        </label>
+        <p id="model-status" class="hint" role="status"></p>
+        <label class="check"><input name="keepAudio" type="checkbox"> Keep the audio next to the note</label>
+        <div class="folder">
+          <span>Notes folder</span>
+          <span id="notes-dir" class="path">–</span>
+          <div class="buttons">
+            <button type="button" id="choose-notes-dir">Choose…</button>
+            <button type="button" id="reset-notes-dir">Use the default</button>
+          </div>
+        </div>
+        <label>Summary, decisions, tasks and diagram
+          <select name="summary" aria-describedby="summary-help">
+            <option value="off">Off: transcript only</option>
+            <option value="ollama">Ollama, on this computer</option>
+            <option value="claude">Claude API: sends the transcript to Anthropic</option>
+          </select>
+        </label>
+        <small id="summary-help">Ollama runs on this computer and needs the Ollama app. Claude needs an API key and is billed by Anthropic.</small>
+        <label data-summary="ollama">Ollama model
+          <input name="ollamaModel" type="text" spellcheck="false" autocomplete="off" placeholder="llama3.1:8b">
+        </label>
+        <label data-summary="claude">Claude API key
+          <input name="claudeKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="claude-key-status">
+        </label>
+        <p id="claude-key-status" class="hint" data-summary="claude" role="status"></p>
+        <small>Only the microphone, transcribed on this computer. Tell everyone before you record.</small>
+      </fieldset>
       <div class="save">
         <button type="submit" class="primary">Save</button>
         <p id="saved" class="saved" role="status"></p>

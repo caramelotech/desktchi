@@ -34,8 +34,13 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | `src/pet.js` | Pet window (`main`): state, 15 s tick, walking, speech bubble, pointer, tested in `tests/pet.test.js` with a fake window and clock |
 | `src/settings.js` | Settings window (`settings`): form and test buttons |
 | `src/ics.js` | `.ics` parser and recurrence, with no DOM or Tauri, tested in `tests/ics.test.js` |
+| `src/proactive.js` | Help during the day: open tasks before a meeting, summary of the day, with no DOM or Tauri, tested in `tests/proactive.test.js` |
 | `src/reminders.js` | Break and meeting alert rules, with no DOM or Tauri, tested in `tests/reminders.test.js` |
 | `src-tauri/src/main.rs` | Commands: `idle_seconds`, `set_ics_url`, `fetch_ics`, `quit`; tray icon menu |
+| `src-tauri/src/recording.rs` | Meeting notes: microphone (cpal), local transcription (whisper-rs), model download; commands `model_status`, `download_model`, `start_recording`, `stop_recording`, `recording_status`, `open_last_note`, `get_notes_dir`, `choose_notes_dir`, `reset_notes_dir` |
+| `src-tauri/src/summary.rs` | Meeting summary by Ollama or the Claude API: fixed JSON schema, limits, Mermaid and `.excalidraw` built from the JSON; commands live in `recording.rs` (`summarize_last_note`, `set_claude_key`, `has_claude_key`) |
+| `src-tauri/src/digest.rs` | Reads titles, dates and open `- [ ]` tasks of the notes for `proactive.js` (command `notes_digest`) |
+| `src-tauri/src/notes.rs` | Note file name and Markdown text, with no I/O beyond checking the name is free |
 | `src-tauri/tauri.conf.json` | Windows, CSP and bundle |
 | `scripts/release.js` | Next version and release notes, tested in `tests/release.test.js` |
 
@@ -53,6 +58,9 @@ There is no bundler and no framework: the files in `src/` are served as they are
 
 - **The calendar link is a secret.** It lives only in the system credential store. Never write it to `localStorage`, logs or error messages, and never send it back to the webview. `ureq` errors include the URL, so keep the mapping in `fetch_ics`.
 - **Calendar text is untrusted.** Show it with `textContent`, never `innerHTML`.
+- **Meeting audio never leaves the computer** and is not written to disk unless the person chose to keep it. Meeting titles, names and speech are untrusted: `notes.rs` keeps them on one line, and the webview shows them with `textContent`. `open_last_note` and the notes folder take no path from the webview: the folder is picked in a dialog opened by Rust. A new model needs its SHA-256 and size in `MODELS`.
+- **The Claude API key is a secret, like the calendar link:** only in the credential store, never sent back to the webview or put in error messages.
+- **Models answer only JSON.** Never let a model write Markdown, Mermaid or Excalidraw directly: `summary.rs` builds them from the parsed, limited JSON, and the transcript is untrusted text in the prompt.
 - **The CSP allows only local files.** No CDN, inline scripts or inline styles.
 - **A new Tauri window API** may need a permission in `src-tauri/capabilities/`: `pet.json` or `settings.json`, by window.
 - **System-specific Rust code** needs a version for Windows and one for macOS, behind `#[cfg(target_os)]`.
