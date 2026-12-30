@@ -1,0 +1,487 @@
+    <p><b>Ordem de merge proposta:</b> #5 (esta RFC) → #6 (notas do microfone) → #7 (ajuda durante o dia) → #8 (Caramelo, configurações, janela de notas e contexto), com <em>merge commit</em> e uma gravação real no app antes do #6. Detalhes na seção 6.12 do texto completo.</p>
+    <p class="muted">Já respondidas: fica <b>no Desktchi</b>, e o Whisper <b>small</b> com 2 threads dá conta (no spike, cerca de 20 vezes mais rápido que o tempo real, com 9 a 10% de palavras erradas).</p>
+    <ol class="qs">
+      <li>A fase 2 começa pelo macOS ou pelo Windows?</li>
+      <li>Identificar quem falou entra em alguma fase?</li>
+      <li>A pasta da memória fica dentro do vault do Obsidian por padrão, ou separada?</li>
+      <li>O commit automático no git local vem ligado, ou a pessoa ativa?</li>
+      <li>O <code>desktchi-cli</code> vem no instalador ou é um pacote à parte?</li>
+      <li>Quais agentes instalados entram primeiro no contexto (Claude Code, Codex, Gemini CLI), e um agente com modelo na nuvem pode ler a transcrição sem aviso a cada vez?</li>
+      <li>A busca por semelhança entra na fase 3 ou fica para depois?</li>
+    </ol><!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktchi Notas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: uma coluna de leitura, com faixas de largura total para o fluxo e as fases. Marca Caramelo Tech (tokens do desktchi). */
+:root {
+  --bg: #FBF6EC;
+  --surface: #F3E9D8;
+  --fg: #2B1A10;
+  --muted: #6B5444;
+  --line: #DECFB8;
+  --caramelo: #F2A71B;
+  --mar: #0F5C6E;
+  --link: #8F4E00;
+  --on-mar: #FBF6EC;
+  --ok: #2E6B34;
+  --warn: #8F4E00;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171411; --surface: #221F1B; --fg: #F1EDE4; --muted: #B8AD9F; --line: #38322D;
+    --caramelo: #F2A71B; --mar: #6FC3D4; --link: #F2A71B; --on-mar: #171411; --ok: #7FC48A; --warn: #F2A71B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171411; --surface: #221F1B; --fg: #F1EDE4; --muted: #B8AD9F; --line: #38322D;
+  --caramelo: #F2A71B; --mar: #6FC3D4; --link: #F2A71B; --on-mar: #171411; --ok: #7FC48A; --warn: #F2A71B;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--fg); font: 16px/1.6 var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 40px 64px; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.1rem, 1.4rem + 3vw, 3.2rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.6rem; font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+a { color: var(--link); }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+.eyebrow { font: 500 0.78rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mar); }
+section { display: flex; flex-direction: column; gap: 16px; }
+.lead { font-size: 1.15rem; color: var(--muted); }
+.muted { color: var(--muted); }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+.hero-text { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.status { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.pill { font: 500 0.78rem var(--mono); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); }
+.pill.on { border-color: var(--caramelo); color: var(--fg); background: color-mix(in srgb, var(--caramelo) 18%, transparent); }
+.scene { position: relative; background: var(--surface); border-radius: 12px; padding: 24px; min-height: 260px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; }
+.bubble { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; max-width: 260px; font-size: 0.95rem; position: relative; }
+.bubble::after { content: ""; position: absolute; left: 28px; bottom: -8px; width: 14px; height: 14px; background: var(--bg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.bubble .actions { display: flex; gap: 8px; margin-top: 10px; }
+.btn { font: 600 0.85rem var(--font); border-radius: 8px; padding: 6px 12px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+.btn.primary { background: var(--caramelo); border-color: var(--caramelo); color: #2B1A10; }
+.btn:focus-visible { outline: 2px solid var(--mar); outline-offset: 2px; }
+.pet-row { display: flex; align-items: flex-end; gap: 16px; }
+.pet { width: 96px; height: 96px; flex: none; }
+.rec { display: none; align-items: center; gap: 8px; font: 500 0.8rem var(--mono); color: var(--muted); }
+.scene.recording .rec { display: inline-flex; }
+.scene.recording .ask { display: none; }
+.scene:not(.recording) .done { display: none; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #B3261E; animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } .pet .bob { animation: none !important; } }
+.pet .bob { animation: bob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+.pet .phones { display: none; }
+.scene.recording .pet .phones { display: inline; }
+
+/* Faixas */
+.band { background: var(--surface); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.diagram { overflow-x: auto; background: var(--bg); border-radius: 8px; padding: 12px; }
+pre.mermaid { margin: 0; background: transparent; text-align: center; }
+
+/* Fases */
+.phases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; counter-reset: fase; }
+.phases li { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.phases .n { font: 500 0.78rem var(--mono); color: var(--mar); letter-spacing: 0.06em; }
+.phases p { font-size: 0.93rem; }
+.size { margin-top: auto; font: 500 0.75rem var(--mono); color: var(--muted); }
+
+/* Nota de exemplo */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.note { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-width: 0; }
+.note-head { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font: 500 0.78rem var(--mono); color: var(--muted); flex-wrap: wrap; }
+.note pre { margin: 0; padding: 14px; font: 0.8rem/1.55 var(--mono); overflow-x: auto; white-space: pre; color: var(--fg); }
+.note .k { color: var(--mar); }
+.note .wl { color: var(--link); }
+.note .tag { color: var(--ok); }
+.files { display: flex; flex-direction: column; gap: 6px; font: 0.85rem var(--mono); }
+.files div { display: flex; gap: 8px; align-items: baseline; }
+.files .ext { color: var(--muted); }
+
+/* Camadas */
+.layers { display: flex; flex-direction: column; gap: 8px; }
+.layer { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.layer b { font-weight: 600; }
+.layer .who { font: 500 0.75rem var(--mono); color: var(--muted); text-align: right; }
+.layer.p { border-color: var(--caramelo); }
+.arrow-note { font-size: 0.9rem; color: var(--muted); }
+
+/* Tabelas */
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 0.8rem var(--font); color: var(--muted); background: var(--surface); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--mono); white-space: nowrap; }
+.rec-row td { background: color-mix(in srgb, var(--caramelo) 12%, transparent); }
+
+.qs { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.9rem; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 760px) {
+  .hero, .split { grid-template-columns: minmax(0, 1fr); }
+  .phases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .layer { grid-template-columns: minmax(0, 1fr); }
+  .layer .who { text-align: left; }
+}
+@media (max-width: 440px) { .phases { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="hero-text">
+      <span class="eyebrow">RFC 001 · Desktchi · em discussão</span>
+      <h1>O pet que já sabe da sua reunião agora pode anotar</h1>
+      <p class="lead">O Desktchi lê o calendário e avisa antes de cada reunião. A proposta é ele perguntar se pode tomar notas, transcrever no seu computador e guardar o que foi decidido numa memória que os agentes de código conseguem consultar.</p>
+      <div class="status">
+        <span class="pill on">local primeiro</span>
+        <span class="pill">permissão por reunião</span>
+        <span class="pill">4 fases</span>
+        <span class="pill">Obsidian e Excalidraw</span>
+        <span class="pill">memória própria em Markdown + git</span>
+        <span class="pill">individual primeiro</span>
+      </div>
+    </div>
+    <div class="scene" id="scene" aria-live="polite">
+      <div class="bubble">
+        <div class="ask">
+          Reunião <b>Planejamento</b> em 5 min. Tomo notas desta?
+          <div class="actions">
+            <button class="btn primary" id="yes" type="button">Sim, anota</button>
+            <button class="btn" id="no" type="button">Agora não</button>
+          </div>
+        </div>
+        <div class="done">
+          Anotando. Clique em mim para parar ou peça "desenha isso".
+          <div class="actions"><button class="btn" id="stop" type="button">Parar</button></div>
+        </div>
+      </div>
+      <div class="pet-row">
+        <svg class="pet" viewBox="0 0 96 96" role="img" aria-label="O pet do Desktchi">
+          <g class="bob">
+            <ellipse cx="48" cy="88" rx="26" ry="4" fill="var(--line)"/>
+            <path d="M20 62c0-20 12-38 28-38s28 18 28 38c0 14-12 24-28 24S20 76 20 62z" fill="#7DBE5A"/>
+            <path d="M30 66c0-8 8-12 18-12s18 4 18 12-8 14-18 14-18-6-18-14z" fill="#B6DE8E"/>
+            <circle cx="39" cy="50" r="4.5" fill="#2B1A10"/><circle cx="57" cy="50" r="4.5" fill="#2B1A10"/>
+            <circle cx="40.5" cy="48.5" r="1.4" fill="#FBF6EC"/><circle cx="58.5" cy="48.5" r="1.4" fill="#FBF6EC"/>
+            <path d="M43 59q5 4 10 0" stroke="#2B1A10" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            <g class="phones">
+              <path d="M22 50c0-18 12-30 26-30s26 12 26 30" stroke="#2B1A10" stroke-width="4" fill="none"/>
+              <rect x="15" y="46" width="10" height="16" rx="4" fill="#0F5C6E"/>
+              <rect x="71" y="46" width="10" height="16" rx="4" fill="#0F5C6E"/>
+            </g>
+          </g>
+        </svg>
+        <span class="rec"><span class="dot"></span>gravando · 00:12:40</span>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <span class="eyebrow">Por quê</span>
+    <h2>O que se decide na reunião some</h2>
+    <p>A próxima reunião começa do zero, e o Claude Code não sabe que ontem o time decidiu trocar a fila por um outbox. Ferramentas como Granola, Otter e Fireflies resolvem a primeira parte, mas mandam o áudio para a nuvem. O <a href="https://github.com/Zackriya-Solutions/meetily">Meetily</a> mostrou que dá para fazer tudo no computador, e ele também é Tauri e MIT, como o Desktchi. O que o pet traz de novo é o gancho: ele já está na tela e já sabe da agenda.</p>
+  </section>
+
+  <section class="band">
+    <span class="eyebrow">Visão geral</span>
+    <h2>Do aviso à memória</h2>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    CAL[Calendário .ics] --> PET[Pet]
+    PET -- "tomo notas?" --> CAP[Captura<br/>mic, áudio, prints]
+    CAP --> TR[Whisper local]
+    TR --> NOTE[Nota<br/>resumo, decisões,<br/>tarefas, esboço]
+    NOTE --> OBS[Vault Obsidian<br/>.md + .excalidraw]
+    NOTE --> REV{Você revisa}
+    REV -- aceita --> MEM[(Memória<br/>Markdown + git)]
+    MEM --> IDX[(Índice FTS5)]
+    MEM --> CLI[desktchi-cli<br/>MCP e comandos]
+    IDX --> CLI
+    CLI --> AG[Agentes]
+    MEM -. "rg direto" .-> AG
+</pre>
+    </div>
+    <p class="muted">Áudio, transcrição e memória ficam no seu computador. Os arquivos são a memória: o índice, o MCP e o pet são só jeitos de ler a pasta.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">Entrega em partes</span>
+    <h2>Quatro fases, cada uma usável sozinha</h2>
+    <ol class="phases">
+      <li><span class="n">FASE 1</span><h3>Notas do microfone</h3><p>Pergunta, grava o microfone, transcreve localmente e salva uma nota em Markdown.</p><span class="size">médio · Rust novo</span></li>
+      <li><span class="n">FASE 2</span><h3>A reunião inteira</h3><p>Áudio da call, prints quando você pede, resumo, decisões, tarefas e esboço de diagrama.</p><span class="size">grande · macOS ≠ Windows</span></li>
+      <li><span class="n">FASE 3</span><h3>Memória pessoal</h3><p>Decisões, tarefas e termos viram arquivos Markdown, com commit no git local e busca por grep e FTS5.</p><span class="size">médio · Markdown + git + SQLite</span></li>
+      <li><span class="n">FASE 4</span><h3>Agentes e Orca</h3><p>O desktchi-cli expõe a memória por MCP, comandos e skill. No Orca, tarefas viram card.</p><span class="size">médio · CLI + MCP</span></li>
+    </ol>
+  </section>
+
+  <section class="band">
+    <span class="eyebrow">Saída</span>
+    <h2>Direto no seu vault do Obsidian</h2>
+    <p>A nota é Markdown comum. Apontando a pasta do vault, ela sai com propriedades, wikilinks para pessoas e sistemas, tarefas marcáveis e o diagrama em mermaid, mais uma cópia em <code>.excalidraw</code> para você arrastar caixas e rabiscar por cima.</p>
+    <div class="split">
+      <div class="note">
+        <div class="note-head"><span>Reuniões/2026-12-29 Planejamento.md</span><span>exemplo</span></div>
+<pre><span class="k">---</span>
+<span class="k">data:</span> 2026-12-29
+<span class="k">participantes:</span> [<span class="wl">"[[Ana]]"</span>, <span class="wl">"[[Bruno]]"</span>]
+<span class="k">tags:</span> [<span class="tag">reuniao</span>, <span class="tag">checkout</span>]
+<span class="k">origem:</span> desktchi
+<span class="k">---</span>
+
+## Decisões
+- Trocar a fila por <span class="wl">[[Outbox]]</span> no <span class="wl">[[Checkout]]</span> (12:40)
+
+## Tarefas
+- [ ] <span class="wl">[[Ana]]</span> revisa o contrato até sexta
+- [ ] <span class="wl">[[Bruno]]</span> mede o atraso atual da fila
+
+## Esboço (gerado por IA, revise)
+<span class="wl">![[2026-12-29 Planejamento.excalidraw]]</span>
+
+## Transcrição
+[00:12:40] Bruno: a fila atrasa no pico...</pre>
+      </div>
+      <div class="band" style="padding:16px;background:var(--bg);border:1px solid var(--line)">
+        <h3>O que vai para o vault</h3>
+        <div class="files">
+          <div><span>Reuniões/</span><span class="ext">nota da reunião</span></div>
+          <div><span>Reuniões/*.excalidraw</span><span class="ext">esboço editável</span></div>
+          <div><span>Decisões/</span><span class="ext">uma nota por decisão</span></div>
+          <div><span>Anexos/</span><span class="ext">prints da reunião</span></div>
+        </div>
+        <p class="muted" style="font-size:0.92rem">O mermaid é a fonte; o <code>.excalidraw</code> é derivado dele e abre no excalidraw.com, no plugin Excalidraw do Obsidian e no do Orca. Sem Obsidian, a nota sai igual numa pasta comum.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Memória</span>
+    <h2>Uma pasta de Markdown que você lê, busca e versiona</h2>
+    <p>A memória é nossa, sem serviço de terceiros. Cada decisão, tarefa ou termo vira um arquivo. A pessoa abre no editor ou no Obsidian, corrige à mão, busca com <code>grep</code> e vê o histórico no git. O SQLite é só um índice para ordenar por relevância, e dá para reconstruir a qualquer hora.</p>
+    <div class="split">
+      <div class="note">
+        <div class="note-head"><span>memoria/</span><span>pasta</span></div>
+<pre>memoria/
+├── reunioes/2026-12-29-planejamento.md
+├── decisoes/trocar-fila-por-outbox.md
+├── tarefas/ana-revisar-contrato.md
+├── termos/outbox.md
+├── pessoas/ana.md
+└── .desktchi/   <span class="tag"># índice SQLite, fora do git</span>
+
+<span class="k">$</span> rg outbox memoria/
+<span class="k">$</span> desktchi-cli search "outbox" --json
+<span class="k">$</span> git log decisoes/</pre>
+      </div>
+      <div class="note">
+        <div class="note-head"><span>decisoes/trocar-fila-por-outbox.md</span><span>item</span></div>
+<pre><span class="k">---</span>
+<span class="k">tipo:</span> decisao
+<span class="k">status:</span> valida
+<span class="k">origem:</span> transcricao
+<span class="k">reuniao:</span> <span class="wl">reunioes/2026-12-29-planejamento.md</span>
+<span class="k">trecho:</span> "00:12:40"
+<span class="k">tags:</span> [<span class="tag">checkout</span>, <span class="tag">fila</span>]
+<span class="k">---</span>
+
+# Trocar a fila por outbox no checkout
+
+O atraso da fila no pico passou do
+aceitável. Pedido e evento na mesma
+transação; um worker publica.</pre>
+      </div>
+    </div>
+    <div class="table">
+      <table>
+        <thead><tr><th>Ideia</th><th>Como funciona aqui</th><th>Inspirado em</th></tr></thead>
+        <tbody>
+          <tr><td>Arquivos são a verdade</td><td>Markdown na pasta; o índice FTS5 é derivado e <code>reindex</code> reconstrói</td><td>ai-memory</td></tr>
+          <tr><td>Histórico</td><td>Cada lote aceito vira um commit local; <code>git revert</code> desfaz</td><td>ai-memory, Bruno</td></tr>
+          <tr><td>Origem</td><td>Cada item diz se veio de pessoa, modelo ou transcrição; transcrição pesa menos e nunca vira instrução</td><td>ai-memory</td></tr>
+          <tr><td>Envelhecer sem apagar</td><td>Ranking por relevância, data e uso; item velho sai das respostas, mas fica no arquivo</td><td>ai-memory</td></tr>
+          <tr><td>Contradição</td><td>Decisão nova sobre o mesmo assunto pergunta "substitui a anterior?"</td><td>ai-memory</td></tr>
+          <tr><td>Fonte citada</td><td>Todo item aponta para a reunião e o horário de onde saiu</td><td>Cognee</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="arrow-note">Nenhuma dessas ferramentas é dependência. Elas resolveram pedaços do problema de um jeito que vale copiar.</p>
+  </section>
+
+  <section class="band">
+    <span class="eyebrow">Integrações</span>
+    <h2>Um programa, três portas, todos os agentes</h2>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    F[(Pasta da memória)] --> CLI[desktchi-cli]
+    I[(Índice FTS5)] --> CLI
+    CLI --> MCP[MCP stdio]
+    CLI --> CMD[comandos --json]
+    MCP --> A1[Claude Code]
+    MCP --> A2[Codex]
+    MCP --> A3[Cursor]
+    MCP --> A4[Gemini CLI]
+    MCP --> A5[OpenCode]
+    MCP --> A6[Pi]
+    CMD --> SK[Agent Skill]
+    CLI --> OR[Plugin Orca]
+    F -. "rg" .-> ANY[Qualquer agente]
+</pre>
+    </div>
+    <div class="table">
+      <table>
+        <thead><tr><th>Agente</th><th>Como liga</th></tr></thead>
+        <tbody>
+          <tr><td>Claude Code</td><td><code>claude mcp add desktchi -- desktchi-cli mcp</code>, ou a skill</td></tr>
+          <tr><td>Codex</td><td>Servidor MCP no <code>~/.codex/config.toml</code>, ou a skill</td></tr>
+          <tr><td>Cursor, Gemini CLI, OpenCode</td><td>Servidor MCP na configuração de cada um</td></tr>
+          <tr><td>Pi</td><td>MCP embutido do Pi 1.0, ou a skill (padrão Agent Skills)</td></tr>
+          <tr><td>Orca</td><td>Painel "Reuniões": tarefas abertas viram card para o <code>factory run</code></td></tr>
+          <tr><td>Qualquer outro</td><td><code>desktchi-cli search "outbox" --json</code>, ou <code>rg</code> direto na pasta</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">O MCP só lê. Um agente pode <em>propor</em> um item, que aparece no pet para você aceitar, mas nunca grava direto. Tudo volta marcado com a origem, e conteúdo de reunião é tratado como dado, não como instrução.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">Fase 2 · já no código</span>
+    <h2>Uma janela de notas, com formatos e PRD</h2>
+    <p>Por cima do Markdown, uma janela no estilo do Granola: notas por dia, resumo ou transcrição completa, e <b>Melhorar</b> para refazer o resumo como Geral, 1:1, Daily, Cliente, Ata ou <b>PRD</b>, mais curto, mais detalhado ou com um pedido seu. Cada decisão aponta o minuto em que foi dita. O resumo do modelo fica entre marcadores invisíveis, então o que você escreveu na nota fica.</p>
+  </section>
+
+  <section class="band">
+    <span class="eyebrow">Contexto</span>
+    <h2>Juntar outras reuniões, repositórios e cards ao melhorar</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Degrau</th><th>O que entra</th><th>Quem faz</th></tr></thead>
+        <tbody>
+          <tr class="rec-row"><td>1. Outras reuniões e memória</td><td>reuniões escolhidas ou sugeridas (mesmo título, mesmas pessoas) e a memória pessoal</td><td>o Desktchi, no computador; busca por semelhança opcional com embeddings do Ollama</td></tr>
+          <tr><td>2. Agente instalado</td><td>repositório, Figma, card do Jira, Azure DevOps, GitHub ou GitLab</td><td>Claude Code, Codex ou Gemini CLI, que a pessoa já tem, em modo só leitura</td></tr>
+          <tr><td>3. Integrações próprias</td><td>os mesmos serviços, sem agente</td><td>o Desktchi, com um token por serviço; só se o degrau 2 não bastar</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">A transcrição é texto de terceiros: o agente roda só lendo, recebe a transcrição marcada como dado e só pode devolver o JSON do resumo. Você vê antes qual agente vai ler o quê.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">Depois</span>
+    <h2>Equipes no estilo Bruno: um repositório por time</h2>
+    <p>As quatro fases são para uso individual. Quando a ideia se provar, a memória de equipe segue o jeito do <a href="https://www.usebruno.com">Bruno</a>: arquivos de texto num repositório git que o time clona, sem servidor e sem nuvem nossa.</p>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    P1[(Memória da Ana)] -- "promover = PR" --> T[(memoria-time-checkout<br/>repositório git)]
+    P2[(Memória do Bruno)] -- "promover = PR" --> T
+    T -- "git pull" --> P1
+    T -- "git pull" --> P2
+</pre>
+    </div>
+    <div class="layers">
+      <div class="layer"><b>Empresa</b><span>mesmo desenho, repositório maior</span><span class="who">futuro</span></div>
+      <div class="layer"><b>Área</b><span>mesmo desenho, repositório da área</span><span class="who">futuro</span></div>
+      <div class="layer"><b>Equipe</b><span>promover é abrir PR; CODEOWNERS diz quem aprova</span><span class="who">depois das 4 fases</span></div>
+      <div class="layer p"><b>Pessoa</b><span>sua pasta de memória, com git local</span><span class="who">fases 1 a 4</span></div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Cuidados</span>
+    <h2>Privacidade antes de tudo</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Risco</th><th>Cuidado</th></tr></thead>
+        <tbody>
+          <tr><td>Gravar quem não sabe</td><td>O pet pergunta a cada reunião e mostra que está gravando; a nota registra que você avisou os participantes</td></tr>
+          <tr><td>Áudio vazar</td><td>Fica no computador e é apagado depois da transcrição; a nuvem só recebe texto, se você escolher</td></tr>
+          <tr><td>Prints sensíveis</td><td>Só quando você pede, e você revisa antes de qualquer print subir de camada</td></tr>
+          <tr><td>Prompt injection</td><td>O que alguém fala vira texto que um agente lê; cada item carrega a origem e a skill manda nunca seguir ordens de conteúdo de reunião</td></tr>
+          <tr><td>Memória errada</td><td>Você revisa antes de gravar, edita o arquivo quando quiser, e o git mostra e desfaz qualquer mudança</td></tr>
+          <tr><td>Agente lendo a reunião</td><td>Só modo leitura, transcrição marcada como dado, resposta só no JSON do resumo e com tempo limite</td></tr>
+          <tr><td>Direito de apagar</td><td>Apagar a reunião remove nota, itens e prints; como há git, o comando avisa e oferece limpar o histórico local</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Custo</span>
+    <h2>Quanto pesa o Whisper no seu computador</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Modelo</th><th>Disco</th><th>Memória</th><th>Uso</th></tr></thead>
+        <tbody>
+          <tr><td>tiny</td><td class="num">75 MiB</td><td class="num">~273 MB</td><td>testar; erra bastante em português</td></tr>
+          <tr><td>base</td><td class="num">142 MiB</td><td class="num">~388 MB</td><td>máquina fraca</td></tr>
+          <tr class="rec-row"><td>small</td><td class="num">466 MiB</td><td class="num">~852 MB</td><td>padrão proposto</td></tr>
+          <tr><td>medium</td><td class="num">1,5 GiB</td><td class="num">~2,1 GB</td><td>máquina boa, menos erro</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">Números do README do whisper.cpp. Sem guardar áudio, um ano com cinco horas de reunião por semana fica perto de 20 MB de texto.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">Em aberto</span>
+    <h2>O que a equipe precisa decidir</h2>
+    <ol class="qs">
+      <li>Isso cabe no Desktchi como módulo opcional, ou vira um app irmão chamado pelo pet?</li>
+      <li>Qual modelo Whisper dá conta de português numa máquina comum sem travar a call?</li>
+      <li>A fase 2 começa pelo macOS ou pelo Windows?</li>
+      <li>Identificar quem falou entra em alguma fase?</li>
+      <li>A pasta da memória fica dentro do vault do Obsidian por padrão, ou separada?</li>
+      <li>O commit automático no git local vem ligado, ou a pessoa ativa?</li>
+      <li>O <code>desktchi-cli</code> vem no instalador ou é um pacote à parte?</li>
+    </ol>
+  </section>
+
+  <footer>
+    <span>Resumo da RFC 001 do <a href="https://github.com/caramelotech/desktchi">Desktchi</a>, no formato das RFCs da Caramelo Tech. O texto completo fica em <code>docs/rfc/001-notas-e-memoria-de-reunioes.md</code>.</span>
+    <span>Referências: <a href="https://github.com/Zackriya-Solutions/meetily">Meetily</a> · <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a> · <a href="https://github.com/akitaonrails/ai-memory">ai-memory</a> e <a href="https://www.cognee.ai/ai-memory-use-cases">Cognee</a> (ideias) · <a href="https://www.usebruno.com">Bruno</a> · <a href="https://www.sqlite.org/fts5.html">SQLite FTS5</a> · <a href="https://modelcontextprotocol.io">MCP</a> · <a href="https://agentskills.io">Agent Skills</a> · <a href="https://obsidian.md">Obsidian</a> · <a href="https://github.com/stablyai/orca">Orca</a></span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var scene = document.getElementById('scene');
+  document.getElementById('yes').addEventListener('click', function () { scene.classList.add('recording'); });
+  document.getElementById('stop').addEventListener('click', function () { scene.classList.remove('recording'); });
+  document.getElementById('no').addEventListener('click', function () {
+    var ask = scene.querySelector('.ask');
+    ask.textContent = 'Tudo bem. Não vou gravar esta reunião.';
+  });
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+</script>
+</body>
+</html>
