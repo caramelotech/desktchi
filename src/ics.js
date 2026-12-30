@@ -38,7 +38,7 @@ export function parseIcs(text) {
   let cur = null;
   let nested = 0; // inside VALARM etc.
   for (const line of lines) {
-    if (line === 'BEGIN:VEVENT') { cur = { exdates: [] }; nested = 0; continue; }
+    if (line === 'BEGIN:VEVENT') { cur = { exdates: [], attendees: [] }; nested = 0; continue; }
     if (line === 'END:VEVENT') { if (cur?.start) events.push(cur); cur = null; continue; }
     if (!cur) continue;
     if (line.startsWith('BEGIN:')) { nested++; continue; }
@@ -52,6 +52,11 @@ export function parseIcs(text) {
     else if (name === 'SUMMARY') cur.summary = unescapeText(value);
     else if (name === 'UID') cur.uid = value;
     else if (name === 'RRULE') cur.rrule = value;
+    else if (name === 'ATTENDEE') {
+      // Names only: the e-mail addresses stay out of the pet and of the notes.
+      const cn = params.find((p) => p.startsWith('CN='))?.slice(3).replace(/^"|"$/g, '');
+      if (cn) cur.attendees.push(unescapeText(cn));
+    }
     else if (name === 'RECURRENCE-ID') cur.recurrenceId = parseIcsDate(value, params);
     else if (name === 'EXDATE') value.split(',').forEach((v) => cur.exdates.push(parseIcsDate(v, params)?.getTime()));
     else if (name === 'STATUS' && value === 'CANCELLED') cur.cancelled = true;

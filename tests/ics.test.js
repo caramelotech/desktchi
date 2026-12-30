@@ -148,3 +148,16 @@ test('weekly rule keeps local wall-clock time across a DST change', () => {
     assert.equal(got.length, 3);
   }
 });
+
+test('keeps attendee names, never their addresses', () => {
+  const [e] = parseIcs(ics(`
+    BEGIN:VEVENT
+    DTSTART:20261218T150000Z
+    ATTENDEE;CN="Silva\\, Ana";ROLE=REQ-PARTICIPANT:mailto:ana@example.com
+    ATTENDEE;CN=Bruno:mailto:bruno@example.com
+    ATTENDEE:mailto:no-name@example.com
+    END:VEVENT
+  `));
+  assert.deepEqual(e.attendees, ['Silva, Ana', 'Bruno']);
+  assert.ok(!JSON.stringify(e).includes('@example.com'));
+});

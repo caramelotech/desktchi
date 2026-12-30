@@ -22,6 +22,7 @@ function element() {
       toggle: (n, on) => (on ? classes.add(n) : classes.delete(n)),
     },
     replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); },
     addEventListener(name, handler) { this.handlers[name] = handler; },
   };
 }
@@ -32,7 +33,7 @@ async function openPet(t, settings) {
   const pet = element();
   const bubble = element();
   const listeners = {};
-  const app = { moves: 0, calendar: null };
+  const app = { moves: 0, calendar: null, calls: [] };
   const store = {
     settings: JSON.stringify({ maxHours: 5, breakMinutes: 10, hatchMinutes: 1, remindMinutes: 5, ...settings }),
     state: JSON.stringify({ createdAt: 0, hatched: true, activeSeconds: 0, snoozeUntil: 0 }),
@@ -44,12 +45,17 @@ async function openPet(t, settings) {
   };
   const globals = {
     rrule,
-    document: { getElementById: (id) => (id === 'pet' ? pet : bubble), createElement: () => ({}) },
+    document: { getElementById: (id) => (id === 'pet' ? pet : bubble), createElement: () => element() },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
     matchMedia: () => ({ matches: false }),
     window: {
       __TAURI__: {
-        core: { invoke: async (name) => ({ idle_seconds: 0, fetch_ics: app.calendar })[name] },
+        core: {
+          invoke: async (name, args) => {
+            app.calls.push(name === 'idle_seconds' ? name : [name, args]);
+            return ({ idle_seconds: 0, fetch_ics: app.calendar, stop_recording: '2027-01-15-alpha.md' })[name];
+          },
+        },
         event: { listen: (name, handler) => { listeners[name] = handler; }, emit: () => {} },
         dpi: { PhysicalPosition: class {} },
         window: {
@@ -63,7 +69,15 @@ async function openPet(t, settings) {
   await import(`../src/pet.js?copy=${copies++}`);
   await flush();
   return Object.assign(app, {
-    lines: () => (bubble.hidden ? [] : bubble.children.map((c) => c.textContent)),
+    lines: () => (bubble.hidden ? [] : bubble.children.filter((c) => c.textContent !== undefined).map((c) => c.textContent)),
+    choices: () => (bubble.hidden ? [] : bubble.children.flatMap((c) => c.children).map((b) => b.textContent)),
+    choose: async (label) => {
+      const b = bubble.children.flatMap((c) => c.children).find((x) => x.textContent === label);
+      b.handlers.click({ stopPropagation() {} });
+      await flush();
+    },
+    recording: () => pet.classList.contains('recording'),
+    invoked: (name) => app.calls.filter((c) => c[0] === name).map((c) => c[1]),
     walking: () => pet.classList.contains('walking'),
     click: () => { pet.handlers.mousedown({ button: 0 }); pet.handlers.mouseup({ button: 0 }); },
     send: async (event, payload) => { listeners[event]({ payload }); await flush(); },
@@ -126,4 +140,69 @@ test('a new walk ends the previous one', async (t) => {
   await pet.wait(300, 30);
   assert.ok(pet.moves - start <= 10, `${pet.moves - start} moves in 10 steps`);
   assert.ok(pet.walking());
+});
+
+test('asks before a meeting, records on yes and stops on click', async (t) => {
+  const pet = await openPet(t, { notes: true, notesModel: 'small', keepAudio: false });
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  assert.deepEqual(pet.lines(), ['Take notes of “Alpha”?', 'Let everyone know you are recording.']);
+  assert.deepEqual(pet.choices(), ['Yes', 'No']);
+  await pet.choose('Yes');
+  const [start] = pet.invoked('start_recording');
+  assert.equal(start.model, 'small');
+  assert.equal(start.keepAudio, false);
+  assert.equal(start.meeting.title, 'Alpha');
+  assert.match(start.meeting.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(start.meeting.start, /^\d{2}:\d{2}$/);
+  assert.ok(pet.recording());
+  pet.click();
+  await flush();
+  assert.equal(pet.invoked('stop_recording').length, 1);
+  assert.ok(!pet.recording());
+  assert.deepEqual(pet.choices(), ['Open', 'Not now']);
+});
+
+test('no notes question while notes are off', async (t) => {
+  const pet = await openPet(t);
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  assert.deepEqual(pet.lines(), ['Meeting in 5 min: Alpha']);
+  assert.deepEqual(pet.invoked('start_recording'), []);
+});
+
+test('"no" does not record', async (t) => {
+  const pet = await openPet(t, { notes: true });
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  await pet.choose('No');
+  assert.deepEqual(pet.invoked('start_recording'), []);
+  assert.ok(!pet.recording());
+});
+
+test('warns when the microphone gives only silence', async (t) => {
+  const pet = await openPet(t, { notes: true });
+  await pet.send('recording-silent');
+  assert.match(pet.lines()[0], /only silence/);
+});
+
+test('with a summary model, the note is summarized before offering to open it', async (t) => {
+  const pet = await openPet(t, { notes: true, summary: 'ollama', ollamaModel: 'llama3.1:8b' });
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  await pet.choose('Yes');
+  pet.click();
+  await flush();
+  assert.deepEqual(pet.invoked('summarize_last_note'), [{ provider: 'ollama', ollamaModel: 'llama3.1:8b' }]);
+  assert.deepEqual(pet.choices(), ['Open', 'Not now']);
+});
+
+test('without a summary model, nothing is sent anywhere', async (t) => {
+  const pet = await openPet(t, { notes: true });
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  await pet.choose('Yes');
+  pet.click();
+  await flush();
+  assert.deepEqual(pet.invoked('summarize_last_note'), []);
 });

@@ -1,10 +1,13 @@
 import { parseIcs, upcoming } from './ics.js';
-import { checkBreak, freshSession, meetingAlerts, snooze } from './reminders.js';
+import { answerNotes, checkBreak, freshSession, meetingAlerts, notesAnswers, notesOffer, snooze } from './reminders.js';
 
 const T = window.__TAURI__;
 const TICK_MS = 15_000;
 const CALENDAR_REFRESH_MS = 5 * 60_000;
-const DEFAULTS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
+const NUMBERS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
+const MODELS = ['base', 'small', 'medium'];
+const SUMMARIES = ['off', 'ollama', 'claude'];
+const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b' };
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
 const pet = document.getElementById('pet');
@@ -51,6 +54,102 @@ function alertMeetings(alerts, ms) {
   say(lines.length > 4 ? [...lines.slice(0, 3), `+${lines.length - 3} more`] : lines, ms);
   alertUntil = Date.now() + ms;
   jump();
+}
+
+// A question in the bubble. Stays up like a meeting alert, until answered or `ms` passes.
+function ask(text, choices, ms = 60_000) {
+  alertUntil = 0;
+  say(text, ms);
+  const row = document.createElement('span');
+  row.className = 'choices';
+  for (const [label, action] of choices) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      alertUntil = 0;
+      bubble.hidden = true;
+      action();
+    });
+    row.append(b);
+  }
+  bubble.append(row);
+  alertUntil = Date.now() + ms;
+}
+
+// ---- Meeting notes (RFC 001, phase 1) ----
+let recording = false;
+
+function showRecording(on) {
+  recording = on;
+  pet.classList.toggle('recording', on);
+}
+
+const LABELS = { yes: 'Yes', no: 'No', always: 'Always for this one' };
+
+function askNotes(alert) {
+  ask(
+    [`Take notes of “${alert.title}”?`, 'Let everyone know you are recording.'],
+    notesAnswers(alert).map((answer) => [LABELS[answer], () => {
+      const record = answerNotes(alert, answer, state);
+      save();
+      if (record) startNotes(alert);
+    }]),
+  );
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+
+async function startNotes(alert, always = false) {
+  const d = alert.start;
+  const meeting = {
+    title: alert.title,
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    start: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    attendees: alert.attendees ?? [],
+  };
+  try {
+    await T.core.invoke('start_recording', { meeting, model: settings.notesModel, keepAudio: settings.keepAudio });
+  } catch (err) {
+    say(`I can't take notes: ${err}`, 10_000);
+    return;
+  }
+  showRecording(true);
+  jump();
+  alertUntil = 0;
+  say(always ? `Taking notes of “${alert.title}”, as you asked. Click me to stop.` : 'Taking notes. Click me to stop.', 8000);
+}
+
+async function stopNotes() {
+  showRecording(false);
+  say('Finishing the note…', 0);
+  try {
+    await T.core.invoke('stop_recording');
+  } catch (err) {
+    bubble.hidden = true;
+    say(String(err), 10_000);
+    return;
+  }
+  bubble.hidden = true;
+  if (settings.summary !== 'off') {
+    say('Note saved. Writing the summary and the diagram…', 0);
+    try {
+      await T.core.invoke('summarize_last_note', { provider: settings.summary, ollamaModel: settings.ollamaModel });
+    } catch (err) {
+      bubble.hidden = true;
+      ask(`Note saved, without a summary: ${err}`, [
+        ['Open', () => T.core.invoke('open_last_note').catch((e) => say(String(e), 8000))],
+        ['OK', () => {}],
+      ], 30_000);
+      return;
+    }
+    bubble.hidden = true;
+  }
+  ask('Note saved. Open it?', [
+    ['Open', () => T.core.invoke('open_last_note').catch((err) => say(String(err), 8000))],
+    ['Not now', () => {}],
+  ], 30_000);
 }
 
 function setMode(mode) {
@@ -135,6 +234,11 @@ async function migrateCalendarLink() {
 function checkMeetings() {
   const alerts = meetingAlerts(events, session, settings, Date.now());
   if (alerts.length) alertMeetings(alerts, 60_000);
+  for (const alert of alerts) {
+    const offer = notesOffer(alert, settings, state, session, { recording });
+    if (offer === 'record') return startNotes(alert, true);
+    if (offer === 'ask') return askNotes(alert);
+  }
 }
 
 // ---- Main loop ----
@@ -229,7 +333,9 @@ function setupPointer() {
 
 function onClick() {
   alertUntil = 0;
-  if (walking) {
+  if (recording) {
+    stopNotes();
+  } else if (walking) {
     walking = false;
     const snoozed = snooze(state, session, settings, Date.now());
     save();
@@ -248,7 +354,12 @@ function setupEvents() {
   T.event.listen('settings-request', reply);
   T.event.listen('settings-save', async ({ payload }) => {
     const next = { ...DEFAULTS };
-    for (const k of Object.keys(DEFAULTS)) next[k] = Number(payload[k]) > 0 ? Number(payload[k]) : DEFAULTS[k];
+    for (const k of Object.keys(NUMBERS)) next[k] = Number(payload[k]) > 0 ? Number(payload[k]) : NUMBERS[k];
+    next.notes = payload.notes === true;
+    next.notesModel = MODELS.includes(payload.notesModel) ? payload.notesModel : DEFAULTS.notesModel;
+    next.keepAudio = payload.keepAudio === true;
+    next.summary = SUMMARIES.includes(payload.summary) ? payload.summary : DEFAULTS.summary;
+    next.ollamaModel = /^[\w.:/-]{1,100}$/.test(payload.ollamaModel ?? '') ? payload.ollamaModel : DEFAULTS.ollamaModel;
     settings = next;
     save();
     await refreshCalendar();
@@ -291,6 +402,13 @@ async function start() {
   save();
   setupPointer();
   setupEvents();
+  // The settings window is never closed, but the pet's page can reload: ask Rust.
+  showRecording(Boolean((await T.core.invoke('recording_status'))?.recording));
+  T.event.listen('recording-changed', ({ payload }) => showRecording(payload === true));
+  T.event.listen('recording-silent', () => {
+    alertUntil = 0;
+    say("I hear only silence. Is the microphone allowed for Desktchi in the system's privacy settings?", 20_000);
+  });
   await migrateCalendarLink();
   await refreshCalendar();
   tick();
