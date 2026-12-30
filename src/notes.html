@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desktchi notes</title>
+  <link rel="stylesheet" href="notes.css">
+</head>
+<body>
+  <aside class="side" aria-label="Notes">
+    <button type="button" id="record" class="rec" aria-pressed="false"><span class="rec-icon" aria-hidden="true"></span><span id="record-label">Record now</span></button>
+    <label class="search"><span class="sr" data-t="n.search">Search notes</span>
+      <input id="search" type="search" placeholder="Search notes" autocomplete="off" spellcheck="false">
+    </label>
+    <p id="search-hint" class="hint" data-t="n.searchHint">Enter searches inside every note.</p>
+    <nav id="list" class="list" aria-label="Notes"></nav>
+    <section id="results" class="list results" aria-labelledby="results-title" hidden>
+      <div class="results-head"><h2 id="results-title" tabindex="-1" data-t="n.results">Found in the notes</h2><button type="button" id="close-results" class="link" data-t="n.back">Back</button></div>
+      <ol id="results-list"></ol>
+    </section>
+    <p id="list-empty" class="muted pad" hidden></p>
+  </aside>
+
+  <main id="main" class="main" aria-live="off">
+    <p id="pick" class="muted center" data-t="n.pick">Choose a note on the left.</p>
+
+    <div id="note" class="note" hidden>
+      <header class="head">
+        <h1 id="title"></h1>
+        <p id="meta" class="meta"></p>
+        <div class="bar">
+          <div class="tabs" role="tablist" aria-labelledby="title">
+            <button type="button" role="tab" id="tab-summary" aria-controls="panel-summary" aria-selected="true" data-t="n.summary">Summary</button>
+            <button type="button" role="tab" id="tab-transcript" aria-controls="panel-transcript" aria-selected="false" tabindex="-1" data-t="n.transcript">Transcript</button>
+          </div>
+          <div class="actions">
+            <button type="button" id="copy" class="btn" data-t="n.copy">Copy summary</button>
+            <button type="button" id="open" class="btn">Open</button>
+          </div>
+        </div>
+      </header>
+
+      <section id="panel-summary" class="panel" role="tabpanel" aria-labelledby="tab-summary" tabindex="0">
+        <p id="by" class="by"></p>
+        <div id="summary"></div>
+      </section>
+      <section id="panel-transcript" class="panel" role="tabpanel" aria-labelledby="tab-transcript" tabindex="0" hidden>
+        <ol id="transcript" class="transcript"></ol>
+      </section>
+
+      <footer class="improve">
+        <div class="chips" role="radiogroup" aria-labelledby="format-label">
+          <span id="format-label" class="muted" data-t="n.format">Format</span>
+          <button type="button" role="radio" data-format="general" data-t="n.f.general">General</button>
+          <button type="button" role="radio" data-format="oneonone" data-t="n.f.oneonone">1:1</button>
+          <button type="button" role="radio" data-format="daily" data-t="n.f.daily">Daily</button>
+          <button type="button" role="radio" data-format="client" data-t="n.f.client">Client</button>
+          <button type="button" role="radio" data-format="minutes" data-t="n.f.minutes">Minutes</button>
+          <button type="button" role="radio" data-format="prd" data-t="n.f.prd">PRD</button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" class="toggle" data-length="short" aria-pressed="false" data-t="n.length.short">Shorter</button>
+          <button type="button" class="toggle" data-length="long" aria-pressed="false" data-t="n.length.long">More detail</button>
+        </div>
+        <details id="context" class="context">
+          <summary><span data-t="n.context">Context</span> <small id="context-sum" class="muted"></small></summary>
+          <div class="context-body">
+            <fieldset>
+              <legend data-t="n.relatedTitle">Other meetings</legend>
+              <div id="related" class="related"></div>
+            </fieldset>
+            <label class="field"><span data-t="n.links">Links: Jira, Azure DevOps, GitHub, GitLab, Figma (one per line)</span>
+              <textarea id="links" rows="2" spellcheck="false" autocomplete="off"></textarea>
+            </label>
+            <div class="row">
+              <span class="field"><span data-t="n.folder">Folder or repository</span> <small id="folder-name" class="muted"></small></span>
+              <span><button type="button" id="choose-folder" class="btn" data-t="n.chooseFolder">Choose…</button> <button type="button" id="clear-folder" class="link" data-t="n.clear" hidden>Remove</button></span>
+            </div>
+            <label class="field"><span data-t="n.writer">Who writes it</span>
+              <select id="writer"></select>
+              <small id="writer-help" class="muted"></small>
+            </label>
+          </div>
+        </details>
+        <form id="ask" class="ask">
+          <label class="sr" for="request" data-t="n.requestLabel">Your request</label>
+          <input id="request" maxlength="300" autocomplete="off" placeholder="Ask for a change">
+          <button type="submit" id="improve" class="primary"><span class="spark" aria-hidden="true">✦</span> <span data-t="n.improve">Improve</span></button>
+        </form>
+        <p id="status" class="status" role="status"></p>
+      </footer>
+    </div>
+  </main>
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

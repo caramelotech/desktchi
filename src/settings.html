@@ -4,66 +4,239 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Desktchi settings</title>
+  <link rel="stylesheet" href="pet.css">
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
   <main>
-    <h1>Desktchi</h1>
-
-    <dl class="status" aria-live="polite">
-      <div><dt>Active time</dt><dd id="s-active">–</dd></div>
-      <div><dt>Egg</dt><dd id="s-egg">–</dd></div>
-      <div><dt>Next meeting</dt><dd id="s-meeting">–</dd></div>
-    </dl>
-    <p id="s-error" class="error" role="alert" hidden></p>
-
-    <form id="form">
-      <label class="number">Break reminder after (hours of use)
-        <input name="maxHours" type="number" min="0.1" step="0.1" required>
-      </label>
-      <label class="number">Time away that counts as a break (minutes)
-        <input name="breakMinutes" type="number" min="1" step="1" required>
-      </label>
-      <label class="number">Egg hatches after (minutes)
-        <input name="hatchMinutes" type="number" min="1" step="1" required>
-      </label>
-      <label class="number">Warn before meetings (minutes)
-        <input name="remindMinutes" type="number" min="1" step="1" required>
-      </label>
-      <label>Calendar link (.ics)
-        <input name="icsUrl" type="password" placeholder="Paste your secret .ics link" autocomplete="off" spellcheck="false" aria-describedby="ics-help ics-error">
-        <small id="ics-help">Google Calendar: Settings → your calendar → “Secret address in iCal format”. Saved encrypted in your system keychain, never shown again.</small>
-      </label>
-      <p id="ics-error" class="error" role="alert" hidden></p>
-      <button type="button" id="remove-ics" hidden>Remove calendar link</button>
-      <div class="save">
-        <button type="submit" class="primary">Save</button>
-        <p id="saved" class="saved" role="status"></p>
+    <section class="hero" aria-labelledby="hello">
+      <!-- The pet's own drawing, copied from index.html by settings.js. -->
+      <div id="pet-art" class="pet" aria-hidden="true"></div>
+      <div class="greet idle-only">
+        <h1 id="hello">Desktchi</h1>
+        <p id="s-egg">–</p>
       </div>
+      <div class="greet live">
+        <p id="rec-time" class="timer" aria-hidden="true">00:00</p>
+        <p id="rec-title" role="status"></p>
+      </div>
+      <p class="chips idle-only" aria-live="polite">
+        <span class="chip"><b id="s-active">–</b> <span data-t="s.onComputer">on the computer</span></span>
+        <span class="chip" id="s-meeting">–</span>
+      </p>
+      <p class="chips live"><span class="chip" data-t="s.transcribing">Transcribing on this computer</span></p>
+      <button type="button" id="record" class="rec" aria-pressed="false">
+        <span class="rec-icon" aria-hidden="true"></span><span id="record-label">Record now</span>
+      </button>
+      <button type="button" id="see-notes" class="see" data-t="s.seeNotes">See notes</button>
+      <p class="hint idle-only" data-t="s.notesHelp">Only the microphone, transcribed on this computer. Tell everyone before you record.</p>
+    </section>
+
+    <form id="form" class="list" novalidate>
+      <details name="section">
+        <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="10" r="2.2"/><circle cx="10" cy="6" r="2.2"/><circle cx="14" cy="6" r="2.2"/><circle cx="18" cy="10" r="2.2"/><path d="M12 11c-3 0-6 4-6 6.5 0 1.6 1.4 2.5 3 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.6 0 3-.9 3-2.5C18 15 15 11 12 11z"/></svg></span>
+          <b data-t="s.petAndLanguage">Pet and language</b><small id="sum-pet"></small>
+        </summary>
+        <div class="body">
+          <fieldset class="cards">
+            <legend data-t="s.pet">Pet</legend>
+            <label><input type="radio" name="pet" value="desktchi"><b>Desktchi</b><small data-t="s.pet.desktchi">hatches from an egg</small></label>
+            <label><input type="radio" name="pet" value="caramelo"><b>Caramelo</b><small data-t="s.pet.caramelo">a puppy that wakes up</small></label>
+          </fieldset>
+          <label class="field"><span data-t="s.language">Language</span>
+            <select name="language">
+              <option value="auto" data-t="s.language.auto">Same as the system</option>
+              <option value="en">English</option>
+              <option value="pt">Português</option>
+            </select>
+          </label>
+          <div class="line">
+            <label for="hatchMinutes" data-t="s.hatchMinutes">Egg hatches after (minutes)</label>
+            <span class="step"><button type="button" data-step="-1">−</button><input id="hatchMinutes" name="hatchMinutes" type="number" min="1" step="1" inputmode="numeric"><button type="button" data-step="1">+</button></span>
+          </div>
+        </div>
+      </details>
+
+      <details name="section">
+        <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 11h11a3 3 0 0 1 0 6h-1M5 11v5a4 4 0 0 0 4 4h3a4 4 0 0 0 4-4v-5M8 3v3M12 3v3"/></svg></span>
+          <b data-t="s.breaksTitle">Breaks</b><small id="sum-breaks"></small>
+        </summary>
+        <div class="body">
+          <div class="line">
+            <label for="maxHours" data-t="s.maxHours">Break reminder after (hours of use)</label>
+            <span class="step" data-by="0.5"><button type="button" data-step="-1">−</button><input id="maxHours" name="maxHours" type="number" min="0.5" step="0.1" inputmode="decimal"><button type="button" data-step="1">+</button></span>
+          </div>
+          <div class="line">
+            <label for="breakMinutes" data-t="s.breakMinutes">Time away that counts as a break (minutes)</label>
+            <span class="step"><button type="button" data-step="-1">−</button><input id="breakMinutes" name="breakMinutes" type="number" min="1" step="1" inputmode="numeric"><button type="button" data-step="1">+</button></span>
+          </div>
+          <button type="button" class="btn" data-command="test-break" data-t="s.testBreak">Test break reminder</button>
+        </div>
+      </details>
+
+      <details name="section">
+        <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+          <b data-t="s.calendarTitle">Calendar</b><small id="sum-calendar"></small>
+        </summary>
+        <div class="body">
+          <p id="s-error" class="error" role="alert" hidden></p>
+          <label class="field"><span data-t="s.ics">Calendar link (.ics)</span>
+            <span class="with-button">
+              <input name="icsUrl" type="password" placeholder="Paste your secret .ics link" autocomplete="off" spellcheck="false" aria-describedby="ics-help ics-error">
+              <button type="button" id="save-ics" class="btn" data-t="s.saveLink">Save link</button>
+            </span>
+            <small id="ics-help" data-t="s.icsHelp">Google Calendar: Settings → your calendar → “Secret address in iCal format”. Saved encrypted in your system keychain, never shown again.</small>
+          </label>
+          <p id="ics-error" class="error" role="alert" hidden></p>
+          <div class="line">
+            <label for="remindMinutes" data-t="s.remindMinutes">Warn before meetings (minutes)</label>
+            <span class="step"><button type="button" data-step="-1">−</button><input id="remindMinutes" name="remindMinutes" type="number" min="1" step="1" inputmode="numeric"><button type="button" data-step="1">+</button></span>
+          </div>
+          <div class="buttons">
+            <button type="button" class="btn" data-command="test-meeting" data-t="s.testMeeting">Test meeting alert</button>
+            <button type="button" class="btn danger" id="remove-ics" data-t="s.removeIcs" hidden>Remove calendar link</button>
+          </div>
+        </div>
+      </details>
+
+      <details name="section">
+        <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+          <b data-t="s.helpTitle">Help during the day</b><small id="sum-help"></small>
+        </summary>
+        <div class="body">
+          <label class="field"><span data-t="s.help">When the pet speaks up</span>
+            <select name="help" aria-describedby="help-help">
+              <option value="off" data-t="s.help.off">Only breaks and meeting alerts</option>
+              <option value="light" data-t="s.help.light">Also what is still open before a meeting</option>
+              <option value="on" data-t="s.help.on">Also the day: summary, breaks between meetings, old tasks, end of day</option>
+            </select>
+            <small id="help-help" data-t="s.helpHelp">Uses your calendar and meeting notes, on this computer only.</small>
+          </label>
+          <div class="line">
+            <label for="workStart" data-t="s.workStart">Working day starts at (hour)</label>
+            <span class="step"><button type="button" data-step="-1">−</button><input id="workStart" name="workStart" type="number" min="0" max="23" step="1" inputmode="numeric"><button type="button" data-step="1">+</button></span>
+          </div>
+          <div class="line">
+            <label for="workEnd" data-t="s.workEnd">Working day ends at (hour)</label>
+            <span class="step"><button type="button" data-step="-1">−</button><input id="workEnd" name="workEnd" type="number" min="1" max="24" step="1" inputmode="numeric"><button type="button" data-step="1">+</button></span>
+          </div>
+          <label class="field"><span data-t="s.myName">Your name, as it shows up in meeting notes</span>
+            <input name="myName" type="text" autocomplete="name" spellcheck="false" placeholder="Ana">
+          </label>
+        </div>
+      </details>
+
+      <details name="section">
+        <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+          <b data-t="s.notesTitle">Meeting notes</b><small id="sum-notes"></small>
+        </summary>
+        <div class="body">
+          <div class="line">
+            <label for="notes" data-t="s.notes">Offer to take notes before meetings</label>
+            <input id="notes" name="notes" class="switch" type="checkbox" role="switch">
+          </div>
+          <label class="field"><span data-t="s.model">Transcription model</span>
+            <select name="notesModel" aria-describedby="model-status">
+              <option value="base" data-t="s.model.base">Base · 142 MB · fast, more mistakes</option>
+              <option value="small" data-t="s.model.small">Small · 466 MB · recommended</option>
+              <option value="medium" data-t="s.model.medium">Medium · 1.5 GB · for a fast computer</option>
+            </select>
+          </label>
+          <p class="status-line"><span id="model-status" role="status"></span> <button type="button" id="download-model" class="link" data-t="s.download" hidden>Download</button></p>
+          <div class="line">
+            <label for="keepAudio" data-t="s.keepAudio">Keep the audio next to the note</label>
+            <input id="keepAudio" name="keepAudio" class="switch" type="checkbox" role="switch">
+          </div>
+          <div class="line">
+            <span class="field"><span data-t="s.folder">Notes folder</span><span id="notes-dir" class="path">–</span></span>
+            <span class="stack">
+              <button type="button" id="choose-notes-dir" class="btn" data-t="s.choose">Choose…</button>
+              <button type="button" id="reset-notes-dir" class="link" data-t="s.default">Use the default</button>
+            </span>
+          </div>
+          <label class="field"><span data-t="s.openWith">Open notes in</span>
+            <select name="openWith">
+              <option value="obsidian" data-t="s.openWith.obsidian">Obsidian (the folder must be in a vault)</option>
+              <option value="vscode" data-t="s.openWith.vscode">VS Code</option>
+              <option value="default" data-t="s.openWith.default">The default app for .md files</option>
+            </select>
+          </label>
+          <label class="field"><span data-t="s.summary">Summary, decisions, tasks and diagram</span>
+            <select name="summary" aria-describedby="summary-help">
+              <option value="off" data-t="s.summary.off">Off: transcript only</option>
+              <option value="ollama" data-t="s.summary.ollama">Ollama, on this computer</option>
+              <option value="claude" data-t="s.summary.claude">Claude API: sends the transcript to Anthropic</option>
+            </select>
+            <small id="summary-help" data-t="s.summaryHelp">Ollama runs on this computer and needs the Ollama app. Claude needs an API key and is billed by Anthropic.</small>
+          </label>
+          <label class="field" data-summary="ollama"><span data-t="s.ollamaModel">Ollama model</span>
+            <input name="ollamaModel" type="text" spellcheck="false" autocomplete="off" placeholder="llama3.1:8b">
+          </label>
+          <label class="field" data-summary="claude"><span data-t="s.claudeKey">Claude API key</span>
+            <span class="with-button">
+              <input name="claudeKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="claude-key-status">
+              <button type="button" id="save-key" class="btn" data-t="s.saveKey">Save key</button>
+            </span>
+            <small id="claude-key-status" role="status"></small>
+          </label>
+        </div>
+      </details>
+
+      <details name="section">
+        <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+          <b data-t="s.connTitle">Connections and search</b><small id="sum-conn"></small>
+        </summary>
+        <div class="body">
+          <label class="field"><span data-t="s.embedModel">Search by meaning (Ollama embeddings model)</span>
+            <input name="embedModel" type="text" spellcheck="false" autocomplete="off" placeholder="nomic-embed-text" aria-describedby="embed-help">
+            <small id="embed-help" data-t="s.embedHelp">Empty: search by words. With a model (ollama pull nomic-embed-text), “what did we say about X?” finds it by meaning, on this computer.</small>
+          </label>
+          <p class="field"><span data-t="s.tokens">Tokens to read links in Improve</span>
+            <small data-t="s.tokensHelp">Saved in your system keychain, never shown again. Read-only access is enough. A link without a token is read by the coding agent, if you choose one.</small>
+          </p>
+          <div class="tokens">
+            <label class="field"><span>GitHub</span><span class="with-button"><input type="password" data-token="github" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><button type="button" class="btn" data-save-token="github" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span>GitLab (gitlab.com)</span><span class="with-button"><input type="password" data-token="gitlab" autocomplete="off" spellcheck="false" placeholder="glpat-…"><button type="button" class="btn" data-save-token="gitlab" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span data-t="s.jiraToken">Jira (e-mail:token)</span><span class="with-button"><input type="password" data-token="jira" autocomplete="off" spellcheck="false" placeholder="ana@empresa.com:ATATT…"><button type="button" class="btn" data-save-token="jira" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span>Azure DevOps (PAT)</span><span class="with-button"><input type="password" data-token="azure" autocomplete="off" spellcheck="false"><button type="button" class="btn" data-save-token="azure" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span>Figma</span><span class="with-button"><input type="password" data-token="figma" autocomplete="off" spellcheck="false" placeholder="figd_…"><button type="button" class="btn" data-save-token="figma" data-t="s.saveToken">Save</button></span></label>
+          </div>
+          <p id="token-status" class="status-line" role="status"></p>
+        </div>
+      </details>
+
+      <details name="section">
+        <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4M11 3v6L5.5 18a2 2 0 0 0 1.7 3h9.6a2 2 0 0 0 1.7-3L13 9V3M8 15h8"/></svg></span>
+          <b data-t="s.try">Try it</b><small data-t="s.sum.try">hatch, break, meeting alert</small>
+        </summary>
+        <div class="body">
+          <div class="buttons">
+            <button type="button" class="btn" data-command="hatch-now" data-t="s.hatchNow">Hatch now</button>
+            <button type="button" class="btn" id="new-egg" data-t="s.newEgg">New egg…</button>
+          </div>
+        </div>
+      </details>
     </form>
 
-    <details class="tests">
-      <summary>Try it</summary>
-      <div class="buttons">
-        <button type="button" data-command="hatch-now">Hatch now</button>
-        <button type="button" data-command="test-break">Test break reminder</button>
-        <button type="button" data-command="test-meeting">Test meeting alert</button>
-      </div>
-    </details>
-
-    <div class="end">
-      <button type="button" id="new-egg">New egg…</button>
-      <button type="button" id="quit" class="danger">Quit Desktchi</button>
-    </div>
-
-    <p class="about"><span id="version">Desktchi</span><br>New versions: <span class="address">github.com/caramelotech/desktchi/releases</span></p>
+    <footer class="foot">
+      <p><span id="saved" role="status" data-t="s.autosave">Changes are saved right away.</span></p>
+      <button type="button" id="quit" class="link danger" data-t="s.quit">Quit Desktchi</button>
+    </footer>
+    <p class="about"><span id="version">Desktchi</span> · <span data-t="s.newVersions">New versions:</span> <span class="address">github.com/caramelotech/desktchi/releases</span></p>
 
     <dialog id="new-egg-dialog" aria-labelledby="new-egg-title">
-      <h2 id="new-egg-title">Start over with a new egg?</h2>
-      <p>Your pet goes away and the active time goes back to zero. Your settings stay.</p>
+      <h2 id="new-egg-title" data-t="s.newEggTitle">Start over with a new egg?</h2>
+      <p data-t="s.newEggText">Your pet goes away and the active time goes back to zero. Your settings stay.</p>
       <form method="dialog">
-        <button autofocus>Keep my pet</button>
-        <button class="danger" data-command="reset-egg">New egg</button>
+        <button class="btn" autofocus data-t="s.keepPet">Keep my pet</button>
+        <button class="btn danger" data-command="reset-egg" data-t="s.newEggConfirm">New egg</button>
       </form>
     </dialog>
   </main>

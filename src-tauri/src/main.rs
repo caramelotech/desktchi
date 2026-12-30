@@ -1,5 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agents;
+mod context;
+mod digest;
+mod library;
+mod notes;
+mod open;
+mod refs;
+mod recording;
+mod summary;
+
+use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{menu::{Menu, MenuItem}, tray::TrayIconBuilder, Manager};
@@ -132,12 +143,16 @@ fn show_settings(app: &tauri::AppHandle) {
 // The only way to the settings without a mouse: the pet window can't be reached by keyboard.
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let notes = MenuItem::with_id(app, "notes", "Meeting notes", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Desktchi", true, None::<&str>)?;
-    let mut tray = TrayIconBuilder::new()
+    let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Desktchi")
-        .menu(&Menu::with_items(app, &[&settings, &quit])?)
+        .menu(&Menu::with_items(app, &[&settings, &notes, &quit])?)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "settings" => show_settings(app),
+            "notes" => {
+                let _ = recording::show_notes(app.clone(), None);
+            }
             "quit" => app.exit(0),
             _ => {}
         });
@@ -153,8 +168,41 @@ fn main() {
         // Must be the first plugin. Two pets would overwrite each other's state:
         // opening the app again shows the settings of the one already running.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_settings(app)))
+        // Only used from Rust, for the notes folder picker: no webview permission needed.
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| Ok(setup_tray(app)?))
-        .invoke_handler(tauri::generate_handler![idle_seconds, set_ics_url, fetch_ics, quit])
+        .manage(Arc::new(recording::Recorder::default()))
+        .manage(Arc::new(recording::Download::default()))
+        .manage(Arc::new(recording::ContextFolders::default()))
+        .invoke_handler(tauri::generate_handler![
+            idle_seconds,
+            set_ics_url,
+            fetch_ics,
+            quit,
+            recording::model_status,
+            recording::download_model,
+            recording::start_recording,
+            recording::stop_recording,
+            recording::recording_status,
+            recording::open_last_note,
+            recording::get_notes_dir,
+            recording::choose_notes_dir,
+            recording::reset_notes_dir,
+            recording::set_claude_key,
+            recording::has_claude_key,
+            recording::summarize_last_note,
+            recording::notes_digest,
+            recording::list_notes,
+            recording::read_note,
+            recording::open_note,
+            recording::summarize_note,
+            recording::show_notes,
+            recording::choose_context_folder,
+            recording::list_agents,
+            recording::token_status,
+            recording::set_token,
+            recording::search_notes,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running the app");
 }

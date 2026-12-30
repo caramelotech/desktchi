@@ -73,6 +73,31 @@ const commands = {
   fetch_ics: () => null,
   // The real link is a secret: never accept one on a web page.
   set_ics_url: () => { throw 'the demo does not take calendar links, use the app'; },
+  // Meeting notes need the microphone and a model on disk: only the app does that.
+  model_status: () => ({ downloaded: false, downloading: false, done: 0, total: 0 }),
+  download_model: () => { throw 'the demo does not take notes, use the app'; },
+  recording_status: () => ({ recording: false, seconds: 0, title: null }),
+  start_recording: () => { throw 'the demo does not take notes, use the app'; },
+  stop_recording: () => { throw 'the demo is not taking notes'; },
+  open_last_note: () => { throw 'the demo has no notes'; },
+  get_notes_dir: () => 'Documents/Desktchi/reunioes',
+  choose_notes_dir: () => { throw 'the demo does not take notes, use the app'; },
+  reset_notes_dir: () => 'Documents/Desktchi/reunioes',
+  set_claude_key: () => { throw 'the demo does not take API keys, use the app'; },
+  has_claude_key: () => false,
+  summarize_last_note: () => { throw 'the demo has no notes'; },
+  notes_digest: () => [],
+  // The notes window is only in the app.
+  list_notes: () => [],
+  read_note: () => { throw 'the demo has no notes'; },
+  open_note: () => { throw 'the demo has no notes'; },
+  summarize_note: () => { throw 'the demo has no notes'; },
+  show_notes: () => { throw 'the notes window is only in the app'; },
+  list_agents: () => [],
+  token_status: () => [],
+  set_token: () => { throw 'the demo does not take tokens, use the app'; },
+  search_notes: () => [],
+  choose_context_folder: () => null,
   quit: () => {
     petFrame.hidden = settingsBox.hidden = true;
     petFrame.srcdoc = settingsFrame.srcdoc = '';
